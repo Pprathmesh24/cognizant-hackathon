@@ -1,0 +1,13 @@
+{
+  "region": "eu-west-2",
+  "max_batch_bytes": 65536,
+  "max_counters": 200,
+  "batches_per_day": 1,
+  "memory_mb": 128,
+  "timeout_seconds": 10,
+  "log_days": 3,
+  "object_days": 7,
+  "metrics": ["Incidents", "CallsAnalysed", "FailedCalls"],
+  "alarms": 2,
+  "longest_life_days": 21
+}

@@ -1,0 +1,7 @@
+{
+  "about": "Hosted models we may test later. None is approved. A model runs only with its published price filled in, a dollar ceiling, a call ceiling and the owner's yes.",
+  "models": [
+    { "name": "first-capable-model", "model_id": null, "base_url": null, "usd_per_million_in": null, "usd_per_million_out": null, "price_read_on": null },
+    { "name": "second-capable-model", "model_id": null, "base_url": null, "usd_per_million_in": null, "usd_per_million_out": null, "price_read_on": null }
+  ]
+}

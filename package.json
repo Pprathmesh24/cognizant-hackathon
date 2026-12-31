@@ -1,0 +1,53 @@
+{
+  "name": "vow-genesis",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "node tools/setup.mjs",
+    "build": "node tools/build.mjs && node partners/juniper/build.mjs",
+    "dev": "node tools/dev.mjs",
+    "typecheck": "tsc --noEmit",
+    "vendor:check": "cd vendor/agentic-web && shasum -a 256 -c SHA256SUMS --quiet && echo vendored files unmodified",
+    "test": "vitest run tests/unit",
+    "test:api": "node tools/with-stack.mjs vitest run tests/api",
+    "test:browser": "node tools/with-stack.mjs playwright test",
+    "conformance": "node tools/with-stack.mjs node tools/conformance.mjs",
+    "measure": "node tools/flows.mjs",
+    "measure:live": "node tools/flows.mjs --live",
+    "verify": "node tools/verify.mjs",
+    "deploy:check": "node tools/deploy-check.mjs",
+    "usage": "node tools/usage.mjs",
+    "docs:check": "node tools/docs-check.mjs",
+    "workflows:check": "node tools/workflow-check.mjs",
+    "publish:check": "node tools/publish-check.mjs",
+    "infra:check": "node tools/infra-check.mjs",
+    "evals": "node tools/evals.mjs",
+    "incident": "node tools/incident.mjs",
+    "evidence": "node tools/evidence.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^6.0.3",
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource/pinyon-script": "^6.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261227.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

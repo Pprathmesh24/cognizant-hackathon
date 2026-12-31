@@ -1,0 +1,99 @@
+# Roadmap
+
+The brief is [docs/BRIEF.md](docs/BRIEF.md). There is always a working, conforming site. Target: a reliable demo by **9 January**; the deadline is 11 January 2027, 16:00 UTC.
+
+☐ not started · ◐ in progress · ☑ done and tested locally · ⏸ waiting on something outside this machine
+
+An item is done only when its acceptance check passes in `npm run verify` and the evidence is saved (see [TESTING.md](TESTING.md)).
+
+## Phase 1: first milestone ☑ (30 December)
+
+Vow, weddings, three partners, two-way catering, approval, sites connected by address, checker passing on 8 sites.
+
+## Phase 2: prove the foundation ☑ (30 December)
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | Complete checker reports | Every site has a full text and JSON report, and each warning is fixed or explained |
+| ☑ | Action safety | Each action's stated effect matches what it changes; agent writes fail without approval; cancel, repeat, part-failure and time-out are tested |
+| ☑ | Five partners | Venue and photography pass the checker with at least four useful actions each, dated availability, quotes, simulated bookings and a real conflict |
+| ☑ | Fuller catering | Dietary needs and menu changes alter the quote |
+| ☑ | Editable details | Date, venue, schedule, story and budget change, and quotes that no longer fit are flagged |
+| ☑ | Shorter logistics flow | Fewer than 12 model calls, still two real partner calls |
+| ☑ | Real local model | Five runs per core flow, reported apart from scripted runs, whatever the outcome |
+| ☑ | Independent Juniper Worker | Same tests pass; no import from this codebase |
+| ☑ | Hosting configuration | Both Workers pass a deployment dry run |
+
+## Phase 3A: durable memory ☑ (30 December)
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | Persistent weddings and accounts | Two partners sign in, sign out and return from a second device; demos still expire |
+| ☑ | Facts, history, preferences | "Why did this change?" is answered from records; a superseded choice never comes back as current |
+| ☑ | Show, correct, export, forget, delete | Nothing remains in any table after deletion; no leak between weddings |
+
+## Phase 3B: MCP for each wedding ☑ locally (30 December)
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | Endpoint and OAuth | The official MCP client connects; absent, expired, revoked, wrong-role and wrong-wedding tokens all fail |
+| ⏸ | Claude itself | Tested over authorised HTTPS. Needs hosting |
+
+## Phase 3C: connectors ☑ locally (30 December)
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | Panel | Shows true status only; review, test, reconnect, disconnect |
+| ☑ | Calendar, Drive, Sheets | Pass against local stand-ins: no duplicate events, conflicts shown, least access |
+| ⏸ | The same against Google | Needs credentials |
+| ☑ | Florist by MCP | Discover, propose, approve, quote and disconnect with no redeploy; a second renamed schema works with the same code |
+
+## Phase 4: change and delegation ☑ locally (30 December)
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | Vendor changes | An earlier venue closing and a withdrawn dish reach only affected weddings, with no page open and no model call; nothing outside changes without approval |
+| ☑ | Transport helper | Sees pick-ups only; expiry and revocation work at once |
+| ☑ | Usage and cost | Measured against free allowances in [COST_ANALYSIS.md](COST_ANALYSIS.md) |
+
+## Final verification ☑ (30 December)
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | One command from a clean state | `npm run verify` runs every suite, the restart check, the scripted flows, the deployment dry run and the official checker on every kind of site |
+| ☑ | Evidence | Results, redacted traces, commands, source digest and screenshots are saved in `docs/evidence/`, and outside the repository since 31 December |
+
+## Phases 4.5 to 4.9: hybrid operations ◐ (started 31 December)
+
+Work through these in order, one small working slice each. How each part works is in the [runbook](docs/OPERATIONS.md).
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ◐ | 4.5 Accounts. Cloudflare is ready; AWS waits for the owner | The owner is signed in to Cloudflare, then AWS, without a duplicate account, an upgrade or a charge |
+| ☑ | 4.5 Staging kit | Deploy, smoke test, rollback and teardown are rehearsed locally; the hosted grader runs against the local stack |
+| ⏸ | 4.5 Hosted grades | Every [hosted check](TESTING.md#hosted-checks-still-needed) has a real result. Needs the account and a yes to deploy |
+| ◐ | 4.6 AWS plan. Written; analyser, limits, costs and kill switch tested. Terraform has not run | Terraform tests pass with a mocked provider; off by default; worst-case work and cost are calculated; the local analyser gives the same answer as the Lambda code |
+| ⏸ | 4.6 Billing bootstrap, then the workload | Applied separately, each after its own yes |
+| ☑ | 4.7 Releases | Workflows pass a static check: pinned, no secrets on pull requests, manual gates. Rollback and teardown are tested |
+| ⏸ | 4.7 Docker image and Actions run | The image builds and passes; one Actions run is seen. Needs a container engine, and a repository |
+| ☑ | 4.8 Evaluations | Unseen cases are graded on resulting state; a permission violation fails the release; the dashboard keeps scripted and live apart |
+| ⏸ | 4.8 Two capable hosted models | Needs approved spending and a ceiling |
+| ☐ | 4.8 follow-up: token and call budgets. **Planned** | Per-task and whole-workflow limits, set from benchmarks, count retries and partner hops. Drafts are schema-valid JSON only. Running out, or invalid or truncated JSON, writes nothing and weakens no approval ([brief](docs/BRIEF.md#48-follow-up-token-and-call-budgets-added-31-december-planned)) |
+| ☑ | 4.9 Incidents | An injected incompatibility is found, tied to its schema change, isolated alone, repaired after approval, and recovered; losing telemetry delays nothing |
+| ☑ | Final check | `npm run verify` covers all of it and the evidence is saved |
+
+## Phase 5: later
+
+Couple photo hero, invitation cards, gallery, private dashboard below the public page, mobile and accessibility pass, judge walkthrough, hosted checks, video, submission. Not to be started now.
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☐ | Customise with AI. **Planned** | The couple alone can restyle the website or the card independently, through validated design patches: private preview, regenerate or cancel, explicit apply, saved versions, undo and restore. Agents, permissions, RSVPs and vendor data do not change ([brief](docs/BRIEF.md#customise-with-ai-added-31-december-planned-for-phase-5)) |
+
+## If time runs short, cut in this order
+
+1. Drive file organising
+2. Second visual polish pass
+3. Sheets conflict screen (keep detection)
+
+Do not cut two-way catering, approval, the independent partner, or the florist expansion.

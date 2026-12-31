@@ -1,0 +1,13 @@
+/** Keeps a paid run under both ceilings. Before each call it sets aside the most that call could cost, so the total can never pass the limit. */
+export function ceiling({ maxUsd, maxCalls, usdIn, usdOut, maxOutput = 1200 }) {
+  for (const [k, v] of Object.entries({ maxUsd, maxCalls, usdIn, usdOut })) if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw new Error(`A paid run needs ${k}.`);
+  if (!(maxUsd > 0) || maxUsd > 30 || !(maxCalls > 0)) throw new Error("Set a dollar ceiling above 0 and at most 30, and a call ceiling.");
+  const state = { calls: 0, usd: 0, measured: 0, assumed: 0 }, price = (i, o) => (i * usdIn + o * usdOut) / 1e6;
+  return {
+    state,
+    /** Counts two characters as a token, which is more than any common tokenizer needs for our English and JSON. */
+    before(chars) { const most = price(Math.ceil(chars / 2), maxOutput); if (state.calls >= maxCalls) throw new Error("The call ceiling is reached."); if (state.usd + most > maxUsd) throw new Error("The next call could pass the dollar ceiling."); state.calls++; state.usd += most; return most; },
+    /** Swaps what was set aside for what was used. If the provider did not say, or the call broke, the full amount stays. */
+    after(most, usage) { const i = usage?.prompt_tokens, o = usage?.completion_tokens; if (!Number.isFinite(i) || !Number.isFinite(o)) { state.assumed += most; return most; } const real = price(i, o); state.usd += real - most; state.measured += real; return real; },
+  };
+}

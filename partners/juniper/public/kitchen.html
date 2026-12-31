@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen desk, Juniper & Rye</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css">
+<script type="module" src="/kitchen.js"></script>
+</head>
+<body>
+<div class="demo">Demonstration. Staff sign-in here has no password because every client is invented.</div>
+<nav class="bar"><b><a href="/">Juniper &amp; Rye</a></b><span>Kitchen desk</span></nav>
+<main class="kitchen">
+<h2>Clients and their latest numbers</h2>
+<div id="signin" class="card" hidden><p>Sign in as demo staff to manage quotes.</p><button id="enter">Sign in as demo staff</button></div>
+<div id="desk" hidden>
+<form id="add" class="card row"><label>Wedding's assistant address<input id="peer" name="peer" type="url" required placeholder="https://their-wedding.example/wedding"></label><label>Code from their site<input id="code" name="code" maxlength="40" placeholder="C-"></label><label>Client name<input id="name" name="name" required maxlength="80" placeholder="Asha and Tom"></label><button>Add client</button></form>
+<div id="answer" class="answer" role="status" aria-live="polite"></div>
+<div id="clients"></div>
+<details class="card"><summary>What this page sent and received</summary><p>Private values are replaced with their names. The last call only.</p><pre id="trace">No call yet.</pre></details>
+</div>
+</main>
+<dialog id="ask"><h2>Contact this client's site?</h2><p id="ask-text"></p><p id="ask-attached"></p><div class="row"><button id="yes">Contact them</button><button id="no" class="quiet">Don't contact them</button></div></dialog>
+</body>
+</html>

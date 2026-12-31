@@ -1,0 +1,19 @@
+{
+  "name": "vow",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/*", "!/runtime/*", "!/assets/*"] },
+  "triggers": { "crons": ["17 3 * * *", "47 3 * * *", "*/15 * * * *"] },
+  // database_id is a placeholder: nothing has been created on Cloudflare.
+  "d1_databases": [{ "binding": "DB", "database_name": "vow", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "vars": {
+    "BASE_HOST": "localhost:8787",
+    "SCHEME": "http",
+    "CATERER_URL": "http://juniper.localhost:8790",
+    "MODEL_UPSTREAM": "http://127.0.0.1:8799/v1",
+    "MODEL_NAME": "scripted-fixture",
+    "MODEL_DAILY_LIMIT": "2000",
+    "MODEL_VISITOR_LIMIT": "400",
+    "BYOK_ROUTER": "https://openrouter.ai/api/v1"
+  }
+}

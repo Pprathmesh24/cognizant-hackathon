@@ -1,0 +1,62 @@
+{
+  "brand": "Juniper & Rye",
+  "networks": [
+    {
+      "name": "juniper_and_rye",
+      "front_man": "kitchen_host",
+      "hocon": "./juniper_and_rye.network.json",
+      "description": "Seasonal wedding catering: menus, declared allergens, free dates, quotes with dietary needs, reservations and tastings."
+    }
+  ],
+  "llm_router": {
+    "base_url": "set by the server",
+    "mock": false,
+    "publisher_funded": true,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "open",
+    "deny_origins": [],
+    "note": "Our staff link a client's wedding site when they need it. Each call asks first."
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_menus",
+      "find_dishes",
+      "check_date",
+      "quote_menu",
+      "reserve_meal",
+      "cancel_meal",
+      "check_tasting",
+      "list_tasting_times",
+      "book_tasting",
+      "requote_client"
+    ],
+    "effects": {
+      "read": [
+        "get_menus",
+        "find_dishes",
+        "check_date",
+        "quote_menu",
+        "check_tasting",
+        "list_tasting_times"
+      ],
+      "write": [
+        "requote_client"
+      ],
+      "irreversible": [
+        "reserve_meal",
+        "cancel_meal",
+        "book_tasting"
+      ]
+    }
+  }
+}

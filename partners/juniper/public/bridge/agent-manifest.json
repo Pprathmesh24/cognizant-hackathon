@@ -1,0 +1,1 @@
+{ "networks": [{ "name": "juniper_and_rye" }], "actions": { "version": 1, "module": "./bridge-actions.js" } }
