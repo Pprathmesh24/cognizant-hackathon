@@ -27,7 +27,7 @@ export async function saveTasting(call: Call): Promise<Result> {
   const open = async (token: unknown, typ: string) => {
     if (typeof token !== "string") return null;
     const c = caterer && claimedIssuer(token) === new URL(caterer.site_url).origin ? await verify(token, JSON.parse(caterer.public_key!)) : null;
-    if (!c || c.typ !== typ || c.kind !== "tasting" || c.aud !== me || c.exp * 1000 < Date.now()) throw new Refusal("That answer could not be verified as coming from your caterer, so nothing was saved.");
+    if (!c || c.typ !== typ || c.kind !== "tasting" || c.aud !== me || !w.isOurs(c.iat) || c.exp * 1000 < Date.now()) throw new Refusal("That answer could not be verified as coming from your caterer, so nothing was saved.");
     return c as Record<string, any>;
   };
   const offer = await open(call.sly.tasting_offer, "offer"), receipt = await open(call.sly.tasting_receipt, "receipt");

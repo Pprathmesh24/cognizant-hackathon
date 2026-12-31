@@ -16,7 +16,7 @@ export async function findSite(url: URL, env: Env): Promise<Target | null> {
   for (const key of Object.keys(PARTNERS) as PartnerKey[]) if (PARTNERS[key].host === label) return { kind: "partner", key };
   if (!/^[a-z0-9-]{3,63}$/.test(label)) return null;
   // The host name is what selects a tenant, so this one lookup is not tenant-scoped.
-  const site = await env.DB.prepare("SELECT s.* FROM sites s JOIN tenants t ON t.id = s.tenant_id WHERE s.label = ? AND s.status IN ('staged','active') AND t.expires_at > ?").bind(label, new Date().toISOString()).first<SiteRow>();
+  const site = await env.DB.prepare("SELECT s.*, t.created_at AS since, t.paused_at FROM sites s JOIN tenants t ON t.id = s.tenant_id WHERE s.label = ? AND s.status IN ('staged','active') AND t.expires_at > ?").bind(label, new Date().toISOString()).first<SiteRow>();
   return site ? { kind: "tenant", w: new Wedding(env, new TenantDb(env.DB, site.tenant_id), site) } : null;
 }
 

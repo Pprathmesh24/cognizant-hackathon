@@ -43,7 +43,7 @@ export async function receiveNotice(w: Wedding, body: Record<string, any>): Prom
   const token = String(body.notice ?? ""), issuer = token.length < 4000 ? claimedIssuer(token) : null;
   const vendor = (await w.vendors()).find((v) => v.public_key && new URL(v.site_url).origin === issuer);
   const claims = vendor ? await verify(token, JSON.parse(vendor.public_key!)) : null, now = Date.now() / 1000;
-  if (!claims || claims.typ !== "notice" || claims.aud !== (await w.origin()) || claims.exp < now || claims.iat > now + 60 || claims.exp - claims.iat > 900) throw new Refusal("This notice could not be verified, so it was ignored.");
+  if (!claims || claims.typ !== "notice" || claims.aud !== (await w.origin()) || claims.exp < now || claims.iat > now + 60 || claims.exp - claims.iat > 900 || !w.isOurs(claims.iat)) throw new Refusal("This notice could not be verified, so it was ignored.");
   const entry = readEntry(claims.entry);
   if (!entry || (entry.for && entry.for !== (await sha256(await w.origin())))) throw new Refusal("This notice is not one this site understands.", 400);
   const result = await note(w, vendor!, entry, "notice");
@@ -119,13 +119,14 @@ async function refreshList(env: Env, at: string) {
 async function touched(env: Env, site: string, e: FeedEntry, at: string, most: number) {
   const c = e.change, more = c.kind === "hours" ? "AND w.key = 'venue' AND EXISTS (SELECT 1 FROM facts f WHERE f.tenant_id = w.tenant_id AND f.key = 'date' AND json_extract(f.value,'$') = ?4)"
     : c.kind === "menu" ? "AND w.key = 'caterer' AND (EXISTS (SELECT 1 FROM guests g WHERE g.tenant_id = w.tenant_id AND g.status = 'yes' AND g.menu = ?4) OR EXISTS (SELECT 1 FROM facts f, json_each(f.value) m WHERE f.tenant_id = w.tenant_id AND f.key = 'menusGone' AND m.value = ?4))" : "AND ?4 = ''";
-  const { results } = await env.DB.prepare(`SELECT w.tenant_id, w.key, w.name, s.label FROM (${WATCHED}) w JOIN sites s ON s.tenant_id = w.tenant_id AND s.kind = 'wedding'
+  const { results } = await env.DB.prepare(`SELECT w.tenant_id, w.key, w.name, s.label, t.created_at AS since FROM (${WATCHED}) w JOIN sites s ON s.tenant_id = w.tenant_id AND s.kind = 'wedding' JOIN tenants t ON t.id = w.tenant_id
     WHERE w.site_url = ?2 AND NOT EXISTS (SELECT 1 FROM vendor_changes x WHERE x.tenant_id = w.tenant_id AND x.id = w.key || ':' || ?3) ${more} LIMIT 200`)
-    .bind(at, site, String(e.version), c.kind === "hours" ? c.date : c.kind === "menu" ? c.item : "").all<{ tenant_id: string; key: string; name: string; label: string }>();
-  const mine = []; for (const r of results) if (!e.for || (await sha256(originOf(env, r.label))) === e.for) mine.push(r);
+    .bind(at, site, String(e.version), c.kind === "hours" ? c.date : c.kind === "menu" ? c.item : "").all<{ tenant_id: string; key: string; name: string; label: string; since: string }>();
+  // A change for one event names it by its address. An older one was for whoever had the address before.
+  const mine = []; for (const r of results) if (!e.for || (e.at >= r.since && (await sha256(originOf(env, r.label))) === e.for)) mine.push(r);
   return { now: mine.slice(0, most), left: Math.max(0, mine.length - most) };
 }
-const load = async (env: Env, tenant: string) => { const db = new TenantDb(env.DB, tenant), site = await db.one<SiteRow>("SELECT * FROM sites WHERE tenant_id = ?1 AND kind = 'wedding'"); return site && new Wedding(env, db, site); };
+const load = async (env: Env, tenant: string) => { const db = new TenantDb(env.DB, tenant), site = await db.one<SiteRow>("SELECT s.*, t.created_at AS since, t.paused_at FROM sites s JOIN tenants t ON t.id = s.tenant_id WHERE s.tenant_id = ?1 AND s.kind = 'wedding'"); return site && new Wedding(env, db, site); };
 
 export interface Report { feeds: number; checked: number; unchanged: number; changes: number; weddings: number; failed: number; model_calls: 0 }
 /** One scheduled round, kept inside the free limits: a few feeds, a few weddings, and the rest next time. */

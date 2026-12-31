@@ -17,9 +17,10 @@ import { clientCode } from "./keys.ts";
 import { anyPass, getPickupSheet, reportPickup, reviewPickup } from "./passes.ts";
 import { draftService, servicesView } from "./services.ts";
 import { saveTasting } from "./workspace.ts";
-import { type Actor, type Env, originOf, pickLabel, Refusal } from "./env.ts";
+import { type Actor, type Env, originOf, Refusal } from "./env.ts";
+import { pickLabel, settle } from "./addresses.ts";
 
-export interface SiteRow { label: string; tenant_id: string; kind: "wedding" | "service"; parent_label: string | null; depth: number; status: string; version: number; blueprint: string | null; blueprint_hash: string | null }
+export interface SiteRow { label: string; tenant_id: string; kind: "wedding" | "service"; parent_label: string | null; depth: number; status: string; version: number; blueprint: string | null; blueprint_hash: string | null; /** When this wedding began, and whether the couple has closed it for now. */ since?: string; paused_at?: string | null }
 export interface WeddingRow { label: string; profile: WeddingProfile; rsvp_version: number; rsvp_changed_at: string; internal: Blueprint | null; internal_hash: string | null }
 export interface VendorRow { key: string; name: string; purpose: string; site_url: string; peer_url: string; contact: string | null; public_key: string | null; status: string }
 interface GuestRow { id: string; name: string; household: string; status: Guest["status"]; menu: Guest["menu"]; diet: Guest["diet"]; travel: Guest["travel"]; ready_at: number | null; needs_room: number; step_free: number; wave: number; room: string | null; trip: string | null }
@@ -42,6 +43,8 @@ export class Wedding {
     return this.cache.get(key)!;
   }
   forget() { this.cache.clear(); }
+  /** An address can belong to another wedding later. Something signed before this one began was meant for the last. */
+  isOurs(signedAt: number) { return signedAt >= Math.floor(Date.parse(this.site.since ?? "9999-12-31") / 1000); }
 
   row() {
     return this.once("row", async (): Promise<WeddingRow> => {
@@ -219,7 +222,7 @@ async function receipts(call: Call, kinds: AnswerKind[] = ["meals", "venue", "ph
     const vendor = (await w.vendors()).find((v) => new URL(v.site_url).origin === issuer && v.public_key);
     const claims = vendor ? await verify(token, JSON.parse(vendor.public_key!)) : null;
     const total = Number(claims?.total);
-    if (!claims || claims.typ !== "receipt" || claims.kind !== kind || claims.aud !== (await w.origin()) || claims.exp * 1000 < Date.now() || !Number.isSafeInteger(total) || total < 0) {
+    if (!claims || claims.typ !== "receipt" || claims.kind !== kind || claims.aud !== (await w.origin()) || !w.isOurs(claims.iat) || claims.exp * 1000 < Date.now() || !Number.isSafeInteger(total) || total < 0) {
       throw new Refusal(`The ${KIND_NAMES[kind].toLowerCase()} answer could not be verified as coming from a connected business, so nothing was saved.`);
     }
     const status = claims.status === "booked" ? "booked" as const : "quote" as const, before = Object.values(await w.answers()).find((a) => a?.id === String(claims.id));
@@ -509,6 +512,8 @@ export async function approveProposal(w: Wedding, id: string, hash: string): Pro
   const card = await w.card();
   const truth = card && groundTruth(card, await w.facts(), (await w.row()).profile, w.site.depth, (await w.services()).length);
   if (!truth || JSON.stringify(truth.facts) !== JSON.stringify(bp.evidence.facts) || truth.constraints.travel_budget !== bp.constraints.find((c) => c.key === "travel_budget")?.value) throw new Refusal("Replies or choices have changed since this was drafted. Ask for a new draft.", 409);
+  // Found before anything is decided, so a full house leaves the proposal waiting.
+  const label = bp.placement === "internal" ? "" : await pickLabel(w.env, `${bp.slug}-${(await w.row()).label}`.slice(0, 63));
   const claimed = await w.db.run("UPDATE proposals SET status = 'approved', decided_at = ?3 WHERE tenant_id = ?1 AND id = ?2 AND status = 'waiting'", id, now);
   if (!claimed) throw new Refusal("This proposal was already decided.", 409);
 
@@ -521,13 +526,15 @@ export async function approveProposal(w: Wedding, id: string, hash: string): Pro
     w.forget();
     return { ok: true, placement: "internal", title: bp.title };
   }
-  const label = await pickLabel(w.env, `${bp.slug}-${(await w.row()).label}`.slice(0, 63));
-  await w.db.batch([
-    w.db.prepare("INSERT INTO sites (tenant_id, label, kind, parent_label, depth, status, version, blueprint, blueprint_hash, created_at) VALUES (?1,?2,'service',?3,?4,'staged',1,?5,?6,?7)", label, w.site.label, w.site.depth + 1, p.blueprint, hash, now),
-    w.db.prepare("UPDATE proposals SET site_label = ?3 WHERE tenant_id = ?1 AND id = ?2", id, label),
-    w.db.event("staged", { id, title: bp.title, label, hash: hash.slice(0, 12) }),
+  const place = (at: string) => w.db.batch([
+    w.db.prepare("INSERT INTO sites (tenant_id, label, kind, parent_label, depth, status, version, blueprint, blueprint_hash, created_at) VALUES (?1,?2,'service',?3,?4,'staged',1,?5,?6,?7)", at, w.site.label, w.site.depth + 1, p.blueprint, hash, now),
+    w.db.prepare("UPDATE proposals SET site_label = ?3 WHERE tenant_id = ?1 AND id = ?2", id, at),
+    w.db.event("staged", { id, title: bp.title, label: at, hash: hash.slice(0, 12) }),
   ]);
-  return { ok: true, placement: "external", title: bp.title, staged: true, label, url: originOf(w.env, label), network: bp.slug.replaceAll("-", "_") };
+  let at = label;
+  try { at = await settle(w.env, label, label, place); }
+  catch (e) { await w.db.run("UPDATE proposals SET status = 'waiting', decided_at = NULL WHERE tenant_id = ?1 AND id = ?2 AND status = 'approved'", id); throw e; }
+  return { ok: true, placement: "external", title: bp.title, staged: true, label: at, url: originOf(w.env, at), network: bp.slug.replaceAll("-", "_") };
 }
 
 /** Links a staged site to its parent once the couple's browser has loaded it across origins. */

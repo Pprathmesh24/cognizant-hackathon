@@ -36,6 +36,7 @@ function App() {
   }, [state]);
   if (!state) return <p className="loading">Opening…</p>;
   if (!state.kind) return <main className="lost"><h1>There is nothing at this address</h1><p>Demo weddings are deleted after 21 days.</p></main>;
+  if (state.kind === "paused") return <main className="lost"><h1>This website is closed for now</h1><p>The couple can open it again. Your link still works when they do.</p></main>;
   const props = { state, reload };
   const version = `${state.role ?? ""}${state.internal?.hash ?? ""}${(state.services ?? []).map((s: any) => s.label).join()}${(state.vendors ?? []).map((v: any) => v.key + v.siteUrl).join()}${(state.outside ?? []).map((x: any) => x.id + x.status).join()}${(state.passes ?? []).some((p: any) => p.state === "active")}`;
   return (

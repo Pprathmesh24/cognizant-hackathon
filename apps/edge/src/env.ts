@@ -40,15 +40,6 @@ export function poolOf(env: Env): string[] {
   const [, name, n] = /^([a-z]{2,20}):(\d{1,2})$/.exec(env.SITE_POOL ?? "") ?? [];
   return name ? Array.from({ length: Number(n) }, (_, i) => `${name}-${String(i + 1).padStart(2, "0")}`) : [];
 }
-/** The address for a new site: the one asked for, or a free ready-made one where hosting has no wildcard. */
-export async function pickLabel(env: Env, wanted: string): Promise<string> { return chooseLabel(env, wanted, poolOf(env).length ? (await freeLabels(env).all<{ label: string }>()).results : []); }
-export const freeLabels = (env: Env) => env.DB.prepare("SELECT value AS label FROM json_each(?) WHERE value NOT IN (SELECT label FROM sites)").bind(JSON.stringify(poolOf(env)));
-export function chooseLabel(env: Env, wanted: string, results: Array<{ label: string }>): string {
-  if (!poolOf(env).length) return wanted;
-  if (!results.length) throw new Refusal("Every demonstration address is in use. Please try again tomorrow.", 503);
-  return results[crypto.getRandomValues(new Uint32Array(1))[0]! % results.length]!.label;
-}
-
 export type Role = "public" | "couple" | "guest" | "delegate" | "vendor" | "helper";
 export interface Actor { role: Role; subject: string | null; account?: string; owner?: boolean; kept?: boolean }
 

@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 export const root = new URL("../", import.meta.url).pathname;
 const strip = (s) => JSON.parse(s.replace(/^\s*\/\/.*$/gm, ""));
 export const ENVIRONMENTS = {
-  // Few addresses and one timer: Cloudflare's free plan allows 5 timers for the whole account. Staging is emptied by taking it down.
-  staging: { prefix: "stg-", databases: { edge: "vow-staging", juniper: "juniper-staging" }, pool: 6, crons: { edge: ["*/15 * * * *"], juniper: [] } },
+  // Few addresses. Cloudflare's free plan allows 5 timers for the whole account, so each copy has one for each of its two Workers.
+  staging: { prefix: "stg-", databases: { edge: "vow-staging", juniper: "juniper-staging" }, pool: 6, crons: null },
   production: { prefix: "", databases: { edge: "vow", juniper: "juniper" }, pool: 24, crons: null },
 };
 const EMPTY = "00000000-0000-0000-0000-000000000000";

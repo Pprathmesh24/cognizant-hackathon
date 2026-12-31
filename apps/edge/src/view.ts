@@ -38,7 +38,7 @@ export async function viewState(w: Wedding, actor: Actor, operator: boolean) {
   const p = row.profile;
   const service = w.site.kind === "service" ? (JSON.parse(w.site.blueprint!) as Blueprint) : null;
   const base = {
-    kind: w.site.kind, label: w.site.label, network: w.networkName(), role: actor.role, subject: actor.subject, operator, kept: !!actor.kept, status: w.site.status,
+    kind: w.site.kind, label: w.site.label, network: w.networkName(), role: actor.role, subject: actor.subject, operator, kept: !!actor.kept, status: w.site.status, paused: !!w.site.paused_at,
     couple: { a: p.partnerA, b: p.partnerB }, date: p.date, venue: p.venue, place: p.place, style: p.style, story: p.story, arriveBy: clock(p.arriveBy), ceremony: clock(p.ceremonyAt), endsAt: clock(p.endsAt),
     schedule: p.schedule.map((s) => ({ ...s, at: clock(s.at) })), weddingUrl: await w.origin(), eventRef: await w.origin(),
     service: service && { title: service.title, purpose: service.purpose, responsibilities: service.responsibilities },

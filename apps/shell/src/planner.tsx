@@ -19,6 +19,7 @@ export function Planner({ state, reload }: Props) {
   return (
     <div id="planning" className="planning">
       <h2 className="plan-title">Planning</h2>
+      {state.paused && <p className="notice" role="status">Your website is closed for now. Only you can see it. Open it again under "{state.kept ? "Who has access" : "Keep this wedding"}".</p>}
       <Changes state={state} reload={reload} />
       {state.suggestion && !state.proposal && <Suggest key={state.suggestion.members.join()} state={state} reload={reload} />}
       {state.proposal && <Proposal state={state} reload={reload} />}

@@ -21,10 +21,31 @@ export function wipeTenants(env: Env, which: string, ...params: string[]): D1Pre
   ];
 }
 
+/** How many ended demonstrations one round removes. Each is about 900 rows, and the free plan allows 100,000 written rows a day. */
+export const ENDED_AT_ONCE = 4;
+export interface Reclaimed { weddings: number; left: boolean; unfinished: number }
+/**
+ * Gives back the addresses of demonstrations that have ended. Only demonstrations: a kept wedding is never touched, whatever
+ * its dates say. Safe to repeat and to run twice at once, because every statement asks again which weddings have ended and
+ * all of them happen together or not at all.
+ */
+export async function reclaim(env: Env, now = new Date(), most = ENDED_AT_ONCE): Promise<Reclaimed> {
+  const db = env.DB, at = now.toISOString(), day = new Date(now.getTime() - 86_400_000).toISOString();
+  const [ended, staged] = await db.batch<any>([
+    db.prepare("SELECT id FROM tenants WHERE persistent = 0 AND expires_at <= ? ORDER BY expires_at LIMIT ?").bind(at, most + 1),
+    // A new site nobody finished opening also holds an address.
+    db.prepare("DELETE FROM sites WHERE status = 'staged' AND created_at <= ? RETURNING label").bind(day),
+  ]);
+  const ids = ended!.results.slice(0, most).map((r: { id: string }) => r.id), unfinished = staged!.results.map((r: { label: string }) => r.label);
+  if (unfinished.length) await db.prepare("UPDATE proposals SET status = 'failed' WHERE status = 'approved' AND site_label IN (SELECT value FROM json_each(?))").bind(JSON.stringify(unfinished)).run();
+  if (ids.length) await db.batch(wipeTenants(env, "id IN (SELECT value FROM json_each(?)) AND persistent = 0 AND expires_at <= ?", JSON.stringify(ids), at));
+  return { weddings: ids.length, left: ended!.results.length > most, unfinished: unfinished.length };
+}
+
 /** Runs once a day in two parts, because the free plan allows 50 database statements in one go: expired demo weddings, then old records of every kind. */
 export async function purge(env: Env, now: Date, part: "all" | "weddings" | "records" = "all") {
   const db = env.DB, at = now.toISOString(), ago = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString(), old = ago(KEEP_DAYS);
-  if (part !== "records") await db.batch(wipeTenants(env, "expires_at <= ?", at));
+  if (part !== "records") await db.batch(wipeTenants(env, "persistent = 0 AND expires_at <= ?", at));
   if (part === "weddings") return;
   const drop = (sql: string, ...v: string[]) => db.prepare(sql).bind(...v);
   // Demo businesses forget after 21 days, unless a kept wedding still has the booking.

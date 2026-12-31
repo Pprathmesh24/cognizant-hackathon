@@ -5,6 +5,7 @@ import { accountPost, accountState, deleteWedding, makeLink, whoIsAccount } from
 import { actorLabel, cleanReason, recordChange, saveBudget, saveDetails } from "./details.ts";
 import { exportAll, forget, remembered, savePreference } from "./memory.ts";
 import { type Env, originOf, Refusal } from "./env.ts";
+import { pausedAnswer, setPaused } from "./pause.ts";
 import { checkGoogle, endGoogle, finishGoogle, forwardGoogle, removeGoogle, startGoogle } from "./google.ts";
 import { mcpEndpoint } from "./mcp.ts";
 import { meter } from "./meter.ts";
@@ -13,9 +14,9 @@ import { changeFeed, changeHours } from "./notices.ts";
 import { authorizePage, decide, oauthMetadata, revokeGrant, tokenEndpoint } from "./oauth.ts";
 import { connectVendor, replyWave } from "./platform.ts";
 import { endPass, givePass } from "./passes.ts";
-import { purge } from "./purge.ts";
+import { purge, reclaim } from "./purge.ts";
 import { approveService, checkService, connection, discoverService, draftService, removeService } from "./services.ts";
-import { enter, entryLink, renew, signOutCookies, viewCookie, whoIs } from "./sessions.ts";
+import { enter, entryLink, readCookie, renew, signOutCookies, viewCookie, whoIs } from "./sessions.ts";
 import { viewState } from "./view.ts";
 import { compile, findSite, type Target } from "./target.ts";
 import { budgetPreview, budgetSync, matchTasting, setFolder, tastingToCalendars, uploadFile } from "./workspace.ts";
@@ -39,6 +40,10 @@ export default {
       const target = await findSite(url, env);
       if (!target) return json({ error: "No such site." }, { status: 404, headers: PUBLIC });
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...PUBLIC, "access-control-allow-methods": "GET" } });
+      if (target.kind === "tenant" && target.w.site.paused_at) {
+        const closed = await pausedAnswer(request, url, target.w);
+        if (closed) return json(closed, { status: url.pathname === "/api/state" ? 200 : 503, headers: { ...PUBLIC, "cache-control": "no-store" } });
+      }
       // For outside programs. A token decides here, not the page they come from.
       if (target.kind === "tenant" && target.w.site.kind === "wedding") {
         if (request.method === "POST" && url.pathname === "/api/vendor-events") {
@@ -70,9 +75,14 @@ export default {
   },
   async scheduled(event: ScheduledController, given: Env, later: ExecutionContext) {
     const { env, done } = meter({ ...given, LATER: (p) => later.waitUntil(p) }, `schedule ${event.cron}`);
-    if (event.cron === "17 3 * * *") await purge(env, new Date(), "weddings");
-    else if (event.cron === "47 3 * * *") await purge(env, new Date(), "records");
-    else console.log(JSON.stringify({ round: await checkFeeds(env) }));
+    // One timer does everything, because a free account has five for all its projects. Old records go once a day. Every
+    // other round looks for changes, then gives back ended addresses, unless the changes already used the round.
+    const now = new Date(event.scheduledTime);
+    if (now.getUTCHours() === 3 && now.getUTCMinutes() >= 45) await purge(env, now, "records");
+    else {
+      const round = await checkFeeds(env);
+      console.log(JSON.stringify({ round, ended: round.changes ? "next time" : await reclaim(env, now) }));
+    }
     done();
   },
 } satisfies ExportedHandler<Env>;
@@ -144,7 +154,7 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
 async function state(request: Request, env: Env, target: Target): Promise<{ body: unknown; cookies?: string[] }> {
   if (target.kind === "tenant") {
     const who = await whoIs(request, target.w.db, target.w.site.label);
-    return { body: await viewState(target.w, who.actor, who.operator), cookies: who.session && who.actor.role !== "helper" ? await renew(env, target.w.db, who.session) : [] };
+    return { body: await viewState(target.w, who.actor, who.operator), cookies: who.session && who.actor.role !== "helper" ? await renew(env, target.w.db, who.session) : who.session || !readCookie(request, "s") ? [] : signOutCookies(env) };
   }
   if (target.kind === "vow") {
     const { me, cookies } = await whoIsAccount(request, env);
@@ -310,6 +320,7 @@ async function tenantPost(request: Request, url: URL, env: Env, w: Wedding, body
       await db.batch([...["members", "sessions", "entry_links", "oauth_grants"].map((t) => db.prepare(`DELETE FROM ${t} WHERE tenant_id = ?1 AND account_id = ?2`, gone.account_id)), db.event("partner_removed", {})]);
       return json({ ok: true });
     }
+    case "/api/wedding/pause": return json(await setPaused(env, w, actor, body.paused === true));
     case "/api/wedding/delete": {
       if (actor.kept && !actor.owner) throw new Refusal("Only the person who keeps this wedding can delete it.");
       if (String(body.confirm ?? "").trim().toLowerCase() !== (await w.brand()).toLowerCase()) throw new Refusal(`Type "${await w.brand()}" to confirm.`, 400);

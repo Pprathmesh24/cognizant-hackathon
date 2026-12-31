@@ -49,10 +49,11 @@ const quoteRow = async (c) => {
   return row;
 };
 const receipt = async (c, row, more) => (isRef(row.event_ref) ? { meal_receipt: await signed(c.env, { typ: "receipt", aud: row.event_ref, exp: seconds() + 21 * 86_400, kind: "meals", id: row.id, request: JSON.parse(row.request), quote: JSON.parse(row.body), total: row.total, valid_until: row.valid_until, ...more }) } : undefined);
-// Mains we do not serve now, for one event. The newest change for each dish decides.
-const withdrawn = async (db, ref) => (await db.prepare("SELECT item, available, MAX(version) FROM menu_changes WHERE for_ref IS NULL OR for_ref = ? GROUP BY item").bind(ref).all()).results.filter((r) => !r.available).map((r) => r.item);
+// Mains we do not serve now, for one event. An address can pass to another event, so the client's code is compared when we have it. The newest change for each dish decides.
+const withdrawn = async (db, ref, code) => (await db.prepare("SELECT item, available, MAX(version) FROM menu_changes WHERE for_ref IS NULL OR (for_ref = ?1 AND (?2 = '' OR client_code IS NULL OR client_code = ?2)) GROUP BY item").bind(ref, String(code ?? "")).all()).results.filter((r) => !r.available).map((r) => r.item);
 const named = async (ref) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", text(ref)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const entry = async (r) => ({ version: r.version, at: r.at, ...(r.for_ref ? { for: await named(r.for_ref) } : {}), kind: "menu", item: r.item, available: !!r.available });
+const codeIn = (row) => JSON.parse(row.request ?? "{}").client_code ?? "";
 // Quotes this desk may see: its own, and those whose request carried the code the client gave us.
 const VISIBLE = "event_ref = ?1 AND (desk = ?2 OR (?3 <> '' AND json_extract(request, '$.client_code') = ?3))";
 /** Tells a client's site, once. If it is missed, our public list still has it. */
@@ -78,7 +79,7 @@ async function newTotals(c) {
   const before = await c.db.prepare(`SELECT meals, total, request FROM quotes WHERE ${VISIBLE} ORDER BY created_at DESC, rowid DESC LIMIT 1`).bind(t.event_ref, c.desk, client.code).first();
   // Totals carry no dietary counts, so those stay as they last told us.
   const was = before?.request ? JSON.parse(before.request) : {};
-  const q = quote({ by_menu: t.by_menu, by_diet: was.by_diet, extras: was.extras, date: isDay(t.date) ? t.date : null, withdrawn: await withdrawn(c.db, t.event_ref) });
+  const q = quote({ by_menu: t.by_menu, by_diet: was.by_diet, extras: was.extras, date: isDay(t.date) ? t.date : null, withdrawn: await withdrawn(c.db, t.event_ref, client.code) });
   if (!q.ok) throw new No(q.reason);
   if (q.meals !== t.confirmed_meals) throw new No("The client's menu counts do not add up to its total.");
   return { t, client, before, q, request: { ...was, ...t } };
@@ -96,7 +97,7 @@ const ACTIONS = {
     const by_menu = req ? req.by_menu : { beef: args.beef, trout: args.trout, garden: args.garden, children: args.children };
     const extras = args.extras ?? (Array.isArray(req?.extras) ? req.extras : []), date = isDay(req?.date ?? args.day) ? (req?.date ?? args.day) : null;
     const by_diet = req?.by_diet ?? Object.fromEntries(Object.keys(DIETS).filter((k) => args[k]).map((k) => [k, args[k]]));
-    const q = quote({ by_menu: by_menu ?? {}, by_diet, extras, date, withdrawn: await withdrawn(c.db, c.ref) });
+    const q = quote({ by_menu: by_menu ?? {}, by_diet, extras, date, withdrawn: await withdrawn(c.db, c.ref, req?.client_code) });
     if (!q.ok) return q;
     const row = await save(c, q, { ref: c.ref, request: req ? { ...req, extras } : { by_menu, by_diet, extras, date }, version: req?.version, asOf: req?.as_of, source: req ? "counts sent with the request" : "typed counts" });
     return { ok: true, quote_id: row.id, ...describe(q), valid_until: row.valid_until.slice(0, 10), sly_data: req ? await receipt(c, row, { status: "quote" }) : undefined };
@@ -106,7 +107,7 @@ const ACTIONS = {
     const same = await c.db.prepare("SELECT code FROM bookings WHERE quote_id = ? AND status = 'booked'").bind(row.id).first();
     if (same) return done(same.code, true);
     if (row.valid_until < now()) throw new No("That quote has expired. Ask for a new one.");
-    const counts = JSON.parse(row.body).counts, gone = (await withdrawn(c.db, row.event_ref)).find((k) => counts[k] > 0);
+    const counts = JSON.parse(row.body).counts, gone = (await withdrawn(c.db, row.event_ref, codeIn(row))).find((k) => counts[k] > 0);
     if (gone) throw new No(`We no longer serve the ${gone} main, so this quote no longer holds. Ask for a new one.`);
     if (row.day && isBusy(row.day)) throw new No("We are now cooking for another wedding that day.");
     const code = id("MEAL");
@@ -153,8 +154,8 @@ const ACTIONS = {
 };
 const REVIEWS = {
   reserve_meal: async (c) => {
-    const row = await quoteRow(c), q = JSON.parse(row.body), was = await c.db.prepare("SELECT code, quote_id FROM bookings WHERE event_ref = ? AND event_ref <> 'walk-in' AND status = 'booked'").bind(row.event_ref).first();
-    return { title: `Reserve dinner with Juniper & Rye: ${pounds(row.total)}`, lines: [`${q.meals} meals${q.date ? ` on ${q.date}` : ""}`, ...(Number.isInteger(JSON.parse(row.request).serve_at) ? [`Dinner served at ${String(Math.floor(JSON.parse(row.request).serve_at / 60)).padStart(2, "0")}:${String(JSON.parse(row.request).serve_at % 60).padStart(2, "0")}`] : []), ...Object.entries(q.counts).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`), ...(q.extras.length ? [`Extras: ${q.extras.map((e) => EXTRAS[e].name).join("; ")}`] : []), `Quote ${row.id}`, ...(was && was.quote_id !== row.id ? [`This replaces booking ${was.code}.`] : []), "A simulated booking. No money moves."] };
+    const row = await quoteRow(c), q = JSON.parse(row.body), was = await c.db.prepare("SELECT b.code, b.quote_id, q.request FROM bookings b JOIN quotes q ON q.id = b.quote_id WHERE b.event_ref = ? AND b.event_ref <> 'walk-in' AND b.status = 'booked'").bind(row.event_ref).first();
+    return { title: `Reserve dinner with Juniper & Rye: ${pounds(row.total)}`, lines: [`${q.meals} meals${q.date ? ` on ${q.date}` : ""}`, ...(Number.isInteger(JSON.parse(row.request).serve_at) ? [`Dinner served at ${String(Math.floor(JSON.parse(row.request).serve_at / 60)).padStart(2, "0")}:${String(JSON.parse(row.request).serve_at % 60).padStart(2, "0")}`] : []), ...Object.entries(q.counts).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`), ...(q.extras.length ? [`Extras: ${q.extras.map((e) => EXTRAS[e].name).join("; ")}`] : []), `Quote ${row.id}`, ...(was && was.quote_id !== row.id ? [codeIn(was) === codeIn(row) ? `This replaces booking ${was.code}.` : "This replaces an earlier booking made from this address."] : []), "A simulated booking. No money moves."] };
   },
   cancel_meal: async (c) => {
     const b = await c.db.prepare("SELECT b.code, q.meals, q.total FROM bookings b JOIN quotes q ON q.id = b.quote_id WHERE b.code = ? AND b.event_ref = ? AND b.status = 'booked'").bind(String(c.args.code), c.ref).first();
@@ -267,7 +268,7 @@ export default {
           const known = client?.code && (await db.prepare("SELECT 1 AS yes FROM quotes WHERE event_ref = ? AND json_extract(request, '$.client_code') = ? LIMIT 1").bind(client.origin, client.code).first());
           if (!known) return send(200, { ok: false, reason: "Add this client with the code from their site, after they have asked us for a quote." });
           if (!Object.hasOwn(PRICES, body.item) || typeof body.available !== "boolean") return send(400, { ok: false, reason: "Choose one of our mains." });
-          const row = await db.prepare("INSERT INTO menu_changes (at, item, available, for_ref) VALUES (?,?,?,?) RETURNING *").bind(now(), body.item, body.available ? 1 : 0, client.origin).first();
+          const row = await db.prepare("INSERT INTO menu_changes (at, item, available, for_ref, client_code) VALUES (?,?,?,?,?) RETURNING *").bind(now(), body.item, body.available ? 1 : 0, client.origin, client.code).first();
           const told = await tell(env, client.origin, await entry(row));
           return send(200, { ok: true, simulated: true, version: row.version, told, note: told ? "Their website has been told." : "Their website did not answer. It will see this when it next checks our list." });
         }
