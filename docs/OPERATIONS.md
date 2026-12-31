@@ -103,6 +103,28 @@ Each row needs its own yes. Before asking, Claude shows the account, the changes
 
 **Before step 7:** GitHub makes a missing environment by itself, without a reviewer, so the gate exists only once the owner adds one. Required reviewers are free on public repositories. Until then, release from the owner's computer.
 
+## Hosted Claude and Google checks
+
+After staging is up and graded. **Not walked through yet**, so button names may differ. The owner does every sign-in, approval and secret.
+
+**Before the first deployment:** `npx wrangler login` in the owner's own terminal. It opens Cloudflare and asks the owner to approve.
+
+**Claude**
+
+1. Start a wedding on staging, find **Use your own assistant** and copy its `/mcp` address. The address alone gives no access.
+2. In Claude, open [connectors](https://claude.ai/customize/connectors), choose **Add custom connector**, paste the address and press **Connect**. Approve on the wedding's own page.
+3. Ask Claude for the meal totals and what changed. Then revoke it on the wedding site and ask again. It must fail.
+
+**Google**, with invented data and the owner's own account as the only test user
+
+1. In the Google Cloud console make a project. Turn on the Calendar, Drive and Sheets APIs. No billing account should be needed; stop if one is asked for.
+2. Set up the consent screen as **External**, in **Testing**, with the owner as test user. Sign-ins then end after 7 days.
+3. Create an OAuth client of type **Web application**. Its redirect address is `https://stg-vow.NAME.workers.dev/connect/google/callback`.
+4. In the owner's terminal, give both values to `stg-vow` and to each `stg-site-01` to `stg-site-06`, because weddings run on those: `npx wrangler secret put GOOGLE_CLIENT_ID --name stg-vow`, then the same for `GOOGLE_CLIENT_SECRET`. Never in chat or a file.
+5. Connect Calendar, Drive and Sheets on a staging wedding. Check for one event after two tries, one folder, one budget sheet, and a shown conflict. Then disconnect.
+
+To undo: remove the connector in Claude, remove the app under the Google account's third-party access, and delete the Google project.
+
 ## Publishing to GitHub
 
 Repository: [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh24/vow-cognizant-hackathon). Each verified milestone goes there as ordinary commits on `main`.

@@ -75,7 +75,7 @@ Work through these in order, one small working slice each. How each part works i
 | ☑ | 4.6 AWS plan. Checked by Terraform with a mocked AWS | Terraform tests pass with a mocked provider; off by default; worst-case work and cost are calculated; the local analyser gives the same answer as the Lambda code |
 | ⏸ | 4.6 Billing bootstrap, then the workload | Applied separately, each after its own yes |
 | ☑ | 4.7 Releases | Workflows pass a static check: pinned, no secrets on pull requests, manual gates. Rollback and teardown are tested |
-| ◐ | 4.7 Docker image and Actions run | The image builds and passes; one Actions run is seen. |
+| ◐ | 4.7 Docker image and Actions run | The image builds and passes; one Actions run is seen. Seen twice; the official checker still fails in the image |
 | ☑ | 4.8 Evaluations | Unseen cases are graded on resulting state; a permission violation fails the release; the dashboard keeps scripted and live apart |
 | ⏸ | 4.8 Two capable hosted models | Needs approved spending and a ceiling |
 | ☑ | 4.8 follow-up: token and call budgets. Limits are provisional until a hosted model is measured | Per-task and whole-workflow limits, set from benchmarks, count retries and partner hops. Drafts are schema-valid JSON only. Running out, or invalid or truncated JSON, writes nothing and weakens no approval ([brief](docs/BRIEF.md#48-follow-up-token-and-call-budgets-added-31-december)) |

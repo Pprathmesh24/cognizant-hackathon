@@ -65,10 +65,16 @@ The API, browser and checker suites run one after another on purpose. Side by si
 
 ### On GitHub
 
-The first [Check run](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53003625267), on commit `aaa29ad`, **failed**, and showed two real gaps:
+**The Check run is still red, for one known reason.** Two of its three jobs pass.
 
-- Two Terraform files were not formatted. Everything else about them passed. Fixed.
-- **The Docker image was built and run for the first time.** 14 of its 15 checks passed on Linux. The official checker found no browser there. It is now told which one to use, and the container allows Chrome's own sandbox. The outcome is in the [latest runs](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/workflows/check.yml).
+| Run | Quick checks | Terraform, mocked | Everything, in Docker on Linux |
+| --- | --- | --- | --- |
+| [First](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53003625267), `aaa29ad` | Pass | Two files not formatted | 14 checks pass. The official checker found no browser |
+| [Second](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53007230494), `717537f` | Pass | **10 of 10** | 16 checks pass, budgets included. The official checker found the browser, but Docker's system-call filter blocked Chrome's sandbox |
+
+In that container Terraform is blocked, because it has its own job. The checker passes 12 of 12 on the owner's Mac.
+
+The fix is `npm run docker:check`, which lifts that filter and takes away network, root and capabilities instead. The workflow must call it, and GitHub refuses workflow changes from the sign-in used here. **It has not been seen working yet.**
 
 ### Token and call budgets
 
