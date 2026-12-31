@@ -1,0 +1,96 @@
+# Deploys, rolls back or removes one environment. Started by hand only.
+# Job 1 checks this exact source and prints the plan. Job 2 waits for a person to approve that plan, then does only that.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which copy
+        type: choice
+        options: [staging, production]
+        required: true
+      action:
+        description: What to do
+        type: choice
+        options: [deploy, rollback, teardown]
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      approval: ${{ steps.plan.outputs.approval }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: ${{ inputs.environment }}
+      ACTION: ${{ inputs.action }}
+      ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      SUBDOMAIN: ${{ vars.CLOUDFLARE_SUBDOMAIN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node tools/release-state.mjs get "$TARGET"
+      - if: inputs.action == 'deploy'
+        run: |
+          docker build -f infra/docker/Dockerfile -t vow-check .
+          mkdir -p reports && chmod 777 reports
+          docker run --rm --init --shm-size=1g --network=none -v "$PWD/reports:/app/reports" vow-check
+      - id: plan
+        run: node tools/release.mjs plan "$TARGET" --for "$ACTION" --account "$ACCOUNT" --subdomain "$SUBDOMAIN" --summary
+      - if: inputs.action == 'deploy'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-reports
+          path: reports
+          retention-days: 30
+  act:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: ${{ inputs.environment }}
+      ACTION: ${{ inputs.action }}
+      ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      SUBDOMAIN: ${{ vars.CLOUDFLARE_SUBDOMAIN }}
+      APPROVAL: ${{ needs.plan.outputs.approval }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: node tools/release-state.mjs get "$TARGET"
+      - if: inputs.action == 'deploy'
+        run: gh run download "$GITHUB_RUN_ID" --name release-reports --dir reports
+      - run: node tools/release.mjs "$ACTION" "$TARGET" --account "$ACCOUNT" --subdomain "$SUBDOMAIN" --approve "$APPROVAL" --live
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - if: always()
+        run: node tools/release-state.mjs keep "$TARGET"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-state-${{ inputs.environment }}
+          path: .release-kept
+          include-hidden-files: true
+          retention-days: 90
