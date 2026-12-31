@@ -57,10 +57,12 @@ const front = (target) => new Promise((ready) => {
   }).listen(0, "localhost", () => ready(`http://localhost:${server.address().port}`));
 });
 const check = async (name, real) => { const url = await front(real); return run(name, url, real); };
+// The checker looks for an installed Chrome. In our Docker image the browser is Playwright's own, so it is named.
+const browser = process.env.BROWSER_CHANNEL === "chromium" ? ["--chrome", (await import("@playwright/test")).chromium.executablePath()] : [];
 const reports = `${root}reports/conformance/`;
 rmSync(reports, { recursive: true, force: true }); mkdirSync(reports, { recursive: true });
 const checker = (url, more) => new Promise((done) => {
-  const child = spawn("node", [`${root}vendor/agentic-web/conformance/check_site.mjs`, `${url}/`, "--local-site", "--scripted-only", ...more], { env: { ...process.env, NO_COLOR: "1" } });
+  const child = spawn("node", [`${root}vendor/agentic-web/conformance/check_site.mjs`, `${url}/`, "--local-site", "--scripted-only", ...browser, ...more], { env: { ...process.env, NO_COLOR: "1" } });
   let out = "", err = "";
   child.stdout.on("data", (d) => (out += d)); child.stderr.on("data", (d) => (err += d));
   // "close", not "exit": only then has all the output arrived.

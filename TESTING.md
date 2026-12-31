@@ -40,11 +40,51 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `npm run evals -- --live qwen3.5:2b-q4_K_M` | The same with a **real local model** | 7 min |
 | `npm run incident` | An outside service breaks, is isolated, repaired and recovers. **Simulated** | 11 s |
 | `npm run workflows:check` | The GitHub workflows and Dockerfile keep our rules. Runs nothing on GitHub | under 1 s |
-| `npm run infra:check` | Terraform against an imitation of AWS. Ends as blocked if Terraform is missing | not run yet |
+| `npm run infra:check` | Terraform against an imitation of AWS. Ends as blocked if Terraform is missing | 12 s, 6 min the first time |
+| `npm run budgets` | Token and call limits, and cut or wrapped drafts, in Chrome. **Scripted** | 20 to 50 s |
+| `npm run docker:check` | Builds the evaluation image and runs everything inside it. Needs Docker | about 6 min in CI |
+| `npm run publish:check` | Nothing private is staged for a commit | under 1 s |
 | `node tools/hosted.mjs local` | The grader for a deployed copy, rehearsed here | 30 s |
 | `npm run usage` | Requests, database rows and processor time | 30 s |
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
+
+## Results, 31 December 2026, 17:18 UTC (token budgets, and Terraform for the first time)
+
+`npm run verify`, source `919c360b…`. **All 18 checks passed and none was blocked.** Model answers were scripted. Nothing was hosted, and AWS, Google and Claude were not used.
+
+| Check | Result | Kind |
+| --- | --- | --- |
+| Unit | 158 of 158 | Local |
+| API; browser | 75 of 75; 20 of 20 | Local |
+| Official checker, local mode | 12 of 12 kinds of site | Local |
+| **Terraform 1.17.3**, AWS plugin 6.75.0 | 10 of 10: format, then set-up, validity and tests for `billing`, `ops` and `github` | **Mocked.** Nothing applied |
+| [Token and call budgets](#token-and-call-budgets) | 17 of 17 | Scripted, in Chrome |
+| Restart; scripted flows; deployment dry run | 4 of 4; 30 of 30; 12 of 12 | Local; scripted |
+| Incident; grader rehearsal; unseen-request gate | 15 of 15; pass; pass, 0 violations | Simulated; local; scripted |
+
+### On GitHub
+
+The first [Check run](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53003625267), on commit `aaa29ad`, **failed**, and showed two real gaps:
+
+- Two Terraform files were not formatted. Everything else about them passed. Fixed.
+- **The Docker image was built and run for the first time.** 14 of its 15 checks passed on Linux. The official checker found no browser there. It is now told which one to use, and the container allows Chrome's own sandbox. The outcome is in the [latest runs](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/workflows/check.yml).
+
+### Token and call budgets
+
+`npm run budgets` puts a stand-in model in front of the page that cuts, wraps and loops its replies on purpose. The limits are in [ARCHITECTURE.md](ARCHITECTURE.md#9-models).
+
+| Tried | Result |
+| --- | --- |
+| At, just under and just over every limit, and calls made at the same moment | Never passed |
+| A draft cut short once | Asked for once more. The whole one is kept and still waits for the couple |
+| A draft always cut, marked as cut, in Markdown, in prose, or breaking the schema | Nothing saved. The couple is told |
+| Rooms and travel, stopped after 1, 3, 5, 7 and 9 of its 10 calls, partner sites included | Never over the limit. Either all 75 rooms and 65 pick-ups are placed after an approval, or none |
+| A write asked for twice because the first was malformed | Approved once, done once |
+| A model that never stops calling tools | Stopped, with a message |
+| A page asking the server for 50,000 tokens | Given 1,500, or 3,000 for a draft. The day's token limit then stops the model before it is asked |
+
+Used, with scripted answers and estimated tokens: drafting a helper 5 calls and 10,095; rooms and travel 10 calls and 16,457; a caterer quote with one retry 7 calls and 17,232. Counting takes well under 5 ms a call. **No hosted model has been measured, so the limits are provisional.** The real 2B model was not run again with budgets, at the owner's request.
 
 ## Results, 31 December 2026, 15:06 UTC (phases 4.5 to 4.9)
 
@@ -140,6 +180,7 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 
 ### Faults these tests found, now fixed
 
+- A browser test took a name in an open dialog as proof that a business was connected, and failed about once in 20. It now waits for the list, and passed 40 times in a row.
 - **Two questions asked at once replaced each other,** and the assistant then waited for ever. Found by the hostile script on 31 December. They now queue, with a Chrome test.
 - After a connected service changed, the page still held the old tool names, so drafting the repair from the page would have failed. Found while writing its Chrome test.
 
@@ -154,7 +195,8 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 
 ## Not tested
 
-- **Terraform on the AWS files, the Docker image, and any GitHub Actions run.** They are written and checked by rules only.
+- **Terraform against real AWS,** and the release and AWS workflows on GitHub.
+- **Token budgets with a real model.**
 - **Anything hosted:** HTTPS, Cloudflare's processor limit, hosted D1, the checker without local mode.
 - **The real Google services and Claude's connector.** Both need the owner.
 - A model larger than 2B. The 4B one filled this computer's memory, so it was stopped.
@@ -172,14 +214,6 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 ## Planned tests, nothing built yet
 
 Added 31 December 2026. No result exists for any of these.
-
-**Token and call budgets (4.8 follow-up)**
-
-1. Just under, at and just over each input, output, workflow token and call limit.
-2. Retries and partner hops count towards the workflow total. It runs out part-way through several hops, and nothing is partly written.
-3. Invalid JSON, truncated JSON, and JSON wrapped in Markdown or explanation are refused as agent drafts.
-4. Running out never skips or weakens an approval.
-5. The overhead of counting, and benchmarks per kind of task, before any value is fixed.
 
 **Customise with AI (Phase 5)**
 

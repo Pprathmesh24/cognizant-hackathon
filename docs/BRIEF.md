@@ -120,7 +120,7 @@ A couple gets a personal, persistent wedding website with its own discoverable J
 - [ ] Per model: task success, unsupported claims, tool choice and errors, redacted traces, latency, tokens, estimated and measured cost, regressions. A comparison dashboard with synthetic and live apart
 - [ ] Opt-in support for two capable hosted models later, with explicit spending and call ceilings
 
-#### 4.8 follow-up: token and call budgets (added 31 December, planned)
+#### 4.8 follow-up: token and call budgets (added 31 December)
 
 - [ ] Configurable input and output budgets for each kind of task, and cumulative token and call limits for a whole workflow. Retries and partner hops count towards them
 - [ ] Start with short budgets for chat and tool calls. Allow larger ones for validated agent and site configuration drafts. Benchmark before fixing any value

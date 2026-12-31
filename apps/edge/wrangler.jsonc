@@ -14,6 +14,8 @@
     "MODEL_NAME": "scripted-fixture",
     "MODEL_DAILY_LIMIT": "2000",
     "MODEL_VISITOR_LIMIT": "400",
+    "MODEL_DAILY_TOKENS": "20000000",
+    "MODEL_BUDGETS": "",
     "BYOK_ROUTER": "https://openrouter.ai/api/v1"
   }
 }

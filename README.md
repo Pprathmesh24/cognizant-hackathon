@@ -64,7 +64,8 @@ More: [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [operations](d
 | Real 2B model, run locally, on 24 unseen requests | Did nothing it must not in 24. Solved 16. One run each |
 | Real HTTPS, Cloudflare limits, larger models | Not tested |
 | Claude, and Google Calendar, Drive and Sheets | Tested only against local stand-ins |
-| AWS | Files only. Never applied |
+| Token and call limits for each message | Tested with scripted replies. Not yet with a hosted model |
+| AWS | Terraform files, tested against an imitation. Never applied |
 
 Plan: [ROADMAP.md](ROADMAP.md). Current state: [PROJECT_STATE.md](PROJECT_STATE.md).
 

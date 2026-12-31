@@ -14,7 +14,7 @@ const WORDS: Record<string, string> = {
 
 /** For judges and developers: what the network is, how it changed, and what each call did. */
 export function Technical({ state }: { state: State }) {
-  const { events } = useAgent();
+  const { events, spent } = useAgent();
   const [open, setOpen] = useState(false), [net, setNet] = useState<any>(null), [manifest, setManifest] = useState<any>(null);
   const version = JSON.stringify([state.internal?.hash, state.services, state.vendors, state.outside]);
   useEffect(() => { if (open) void Promise.all([fetch(`/${state.network}.network.json`).then((r) => r.json()), fetch("/agent-manifest.json").then((r) => r.json())]).then(([n, m]) => { setNet(n); setManifest(m); }); }, [open, version, state.network]);
@@ -35,7 +35,7 @@ export function Technical({ state }: { state: State }) {
         {state.events && <div><h3>What changed and why</h3><ol className="log">{state.events.map((e: any) => <li key={e.seq}><time>{when(e.at)}</time> <strong>{WORDS[e.kind] ?? nice(e.kind)}</strong> <span>{Object.entries(e.detail).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${nice(k)}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ")}</span></li>)}</ol>
           {state.suggestion && <><h3>Options considered</h3><ul>{state.suggestion.assessment.rejected.map((r: any) => <li key={r.response}>Not "{nice(r.response)}": {r.because}</li>)}<li>Chosen "{nice(state.suggestion.assessment.response)}": {state.suggestion.assessment.because}</li></ul></>}</div>}
         {(state.proposal || state.internal) && <div><h3>Blueprint</h3><p>Data only. The same tested code runs every helper.</p><pre>{JSON.stringify(state.proposal?.blueprint ?? state.internal.blueprint, null, 1)}</pre></div>}
-        <div><h3>Last conversation</h3>{spans.length === 0 ? <p>Ask the assistant something to see each step.</p> : <><p>{models.length} model calls. Private values are replaced with their names.</p><ol className="log">{spans.map((e, i) => <li key={i}><strong>{nice(e.kind)}</strong> <span>{e.agent ?? e.name ?? e.tool ?? e.action ?? e.target ?? ""} {e.origin && `on ${e.origin}`} {e.decision} {e.keys && `(${e.keys.join(", ")})`} {e.durationMs !== undefined && `${Math.round(e.durationMs)} ms`} {e.error}</span></li>)}</ol><Copy label="Copy the full trace" text={JSON.stringify(events, null, 1)} /></>}</div>
+        <div><h3>Last conversation</h3>{spans.length === 0 ? <p>Ask the assistant something to see each step.</p> : <><p>{models.length} model calls. Private values are replaced with their names.</p>{spent && <p>Budget: {spent.calls} of {spent.limits.workflow.calls} calls and {spent.measured_calls === spent.calls ? "" : "about "}{spent.tokens.toLocaleString("en-GB")} of {spent.limits.workflow.tokens.toLocaleString("en-GB")} tokens, with every helper, retry and partner site counted.{spent.stopped && ` Stopped: ${spent.stopped}`}</p>}<ol className="log">{spans.map((e, i) => <li key={i}><strong>{nice(e.kind)}</strong> <span>{e.agent ?? e.name ?? e.tool ?? e.action ?? e.target ?? ""} {e.origin && `on ${e.origin}`} {e.decision} {e.keys && `(${e.keys.join(", ")})`} {e.durationMs !== undefined && `${Math.round(e.durationMs)} ms`} {e.error}</span></li>)}</ol><Copy label="Copy the full trace" text={JSON.stringify(events, null, 1)} /></>}</div>
       </div>}
     </section>
   );

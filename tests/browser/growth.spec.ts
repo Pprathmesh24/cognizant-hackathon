@@ -188,7 +188,8 @@ test("any compatible site can be inspected, connected by address, and asked", as
     await expect(page.getByRole("dialog")).toContainText("list free saturdays");
     await expect(page.getByRole("dialog")).toContainText("It publishes no key");
     await page.getByRole("button", { name: "Connect", exact: true }).click();
-    await expect(page.locator(".connected")).toContainText("Foxglove Studio");
+    // The list, not the dialog, which already shows the name before anything is connected.
+    await expect(page.locator(".connected").getByRole("link", { name: "Foxglove Studio" })).toBeVisible();
     expect(await (await page.request.get(new URL("/wedding.network.json", page.url()).href)).text()).toContain(`${studio.url}foxglove_studio`);
 
     await page.getByRole("button", { name: "Ask the wedding coordinator" }).click();

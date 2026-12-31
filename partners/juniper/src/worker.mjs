@@ -311,13 +311,14 @@ export default {
 async function model(q, env) {
   const raw = await q.text();
   if (raw.length > 200_000) return send(413, { error: { message: "Request too large." } });
-  const { messages, tools, tool_choice, temperature, stream } = JSON.parse(raw);
+  const { messages, tools, tool_choice, temperature, stream, max_tokens } = JSON.parse(raw), most = Number.isInteger(max_tokens) && max_tokens > 0 ? Math.min(max_tokens, 1000) : 1000;
   const say = (content) => { const m = { id: "notice", created: 0, model: "notice" };
     return stream ? new Response(`data: ${JSON.stringify({ ...m, choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } }) : send(200, { ...m, choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }] }); };
   if (!env.MODEL_BASE) return say("Our assistant has no default model switched on. Add your own key to talk to it. The rest of this page works without it.");
-  const used = await env.DB.prepare("INSERT INTO usage VALUES (?, 1) ON CONFLICT DO UPDATE SET count = count + 1 RETURNING count").bind(now().slice(0, 10)).first();
-  if (used.count > Number(env.MODEL_DAILY_LIMIT)) return say("Today's free allowance is used up. Add your own key to carry on.");
-  const r = await fetch(`${env.MODEL_BASE}/chat/completions`, { method: "POST", headers: { "content-type": "application/json", ...(env.MODEL_KEY ? { authorization: `Bearer ${env.MODEL_KEY}` } : {}) }, body: JSON.stringify({ model: env.MODEL_NAME, messages, tools, tool_choice, temperature, stream, max_tokens: 1500 }) }).catch(() => null);
+  const add = (key, n) => env.DB.prepare("INSERT INTO usage VALUES (?, ?) ON CONFLICT DO UPDATE SET count = count + excluded.count RETURNING count").bind(key, n), day = now().slice(0, 10);
+  const [used, tokens] = (await env.DB.batch([add(day, 1), add(`${day} tokens`, Math.ceil(raw.length / 4) + most)])).map((r) => r.results[0]);
+  if (used.count > Number(env.MODEL_DAILY_LIMIT) || tokens.count > Number(env.MODEL_DAILY_TOKENS)) return say("Today's free allowance is used up. Add your own key to carry on.");
+  const r = await fetch(`${env.MODEL_BASE}/chat/completions`, { method: "POST", headers: { "content-type": "application/json", ...(env.MODEL_KEY ? { authorization: `Bearer ${env.MODEL_KEY}` } : {}) }, body: JSON.stringify({ model: env.MODEL_NAME, messages, tools, tool_choice, temperature, stream, max_tokens: most }) }).catch(() => null);
   return r?.ok ? new Response(r.body, { headers: { "content-type": r.headers.get("content-type") ?? "application/json", "cache-control": "no-store" } }) : say("Our assistant's model did not answer. Please try again.");
 }
 

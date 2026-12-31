@@ -1,4 +1,5 @@
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { type Budgets, withBudget, Workflow } from "../../../packages/genesis/src/budget.ts";
 import { byok, getReview, runtime } from "./api.ts";
 import { Dialog } from "./parts.tsx";
 
@@ -8,12 +9,20 @@ interface Consent { kind: "consent"; label: string; host: string; request: strin
 interface Confirm { kind: "confirm"; action: string; args: any; final: boolean; shown: { ok: true; title: string; lines: string[]; approval: string } | { ok: false; reason: string }; done: (a: Answer) => void }
 type Answer = { approval?: string; reason?: string };
 interface Window_ { kind: "window"; label: string; host: string; url: string; opened: (w: Window) => void; stop: () => void }
-interface Agent { turns: Turn[]; busy: boolean; open: boolean; setOpen: (o: boolean) => void; send: (text: string) => Promise<void>; model: string; events: any[]; ready: boolean; restart: () => void }
+interface Agent { turns: Turn[]; busy: boolean; open: boolean; setOpen: (o: boolean) => void; send: (text: string) => Promise<void>; model: string; events: any[]; spent: ReturnType<Workflow["report"]> | null; ready: boolean; restart: () => void }
 
 const Ctx = createContext<Agent>(null as never);
 export const useAgent = () => useContext(Ctx);
 
-export function AgentProvider({ version, eventRef, children }: { version: string; eventRef: string; children: ReactNode }) {
+/** The brief that must be read first, what in it says a draft is due, and the one tool whose arguments are that draft. */
+const DRAFTS: Record<string, [string, string]> = { website_get_expansion_brief: ["valid_start", "website_propose_capability"], website_get_service_brief: ["service_id", "website_propose_service_helper"] };
+function draftDue(messages: any[]): string | null {
+  const last = messages.at(-1), rule = last?.role === "tool" ? DRAFTS[last.name] : undefined; if (!rule) return null;
+  let v = last.content; for (let i = 0; i < 3 && typeof v === "string"; i++) { try { v = JSON.parse(v); } catch { return null; } }
+  const brief = v?.result && typeof v.result === "object" ? v.result : v; return brief?.ok && brief[rule[0]] ? rule[1] : null;
+}
+
+export function AgentProvider({ version, eventRef, budgets, children }: { version: string; eventRef: string; budgets: Budgets; children: ReactNode }) {
   const engine = useRef<any>(null);
   const attached = useRef<Record<string, any>>({});
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -29,6 +38,9 @@ export function AgentProvider({ version, eventRef, children }: { version: string
   /** Answers already given to the runtime's own question, waiting for the action to run. */
   const answered = useRef(new Map<string, Answer>());
   const turn = useRef<any>(null);
+  /** One budget for each message. Its helpers, retries and every partner's agents share it. */
+  const flow = useRef<Workflow | null>(null);
+  const [spent, setSpent] = useState<Agent["spent"]>(null);
 
   useEffect(() => {
     let current = true;
@@ -58,7 +70,12 @@ export function AgentProvider({ version, eventRef, children }: { version: string
       };
       // Other writes are asked about here, with the runtime's clock stopped while the person reads.
       const make = next._makeCtx?.bind(next);
-      if (make) next._makeCtx = (o: any) => { if (o?.composition) turn.current = o.composition; return make(o); };
+      if (!make) throw new Error("this version of the runtime cannot be given a budget");
+      next._makeCtx = (o: any) => {
+        if (o?.composition) turn.current = o.composition;
+        const front = o.isTop ? String(o.network.getAgentSpec(o.network.findFrontMan())?.instructions ?? "").trim() : "";
+        return make({ ...o, llm: withBudget(o.llm, (flow.current ??= new Workflow(budgets)), (r) => !o.isTop ? "partner" : r.tools?.some((t) => /^website_propose_(capability|service_helper)$/.test(t.function.name)) ? "draft" : front && String(r.messages[0]?.content).startsWith(front) ? "chat" : "tool", (r) => (o.isTop ? draftDue(r.messages) : null)) });
+      };
       approve.current = ({ definition, args, sly, signal, resolve }) => {
         const key = JSON.stringify([definition.name, args]), before = answered.current.get(key);
         if (before) { answered.current.delete(key); return resolve(before); }
@@ -80,7 +97,7 @@ export function AgentProvider({ version, eventRef, children }: { version: string
     };
     loading.current = load().catch((e) => { setTurns((t) => [...t, { who: "problem", text: `The assistant could not start: ${e.message}` }]); });
     return () => { current = false; };
-  }, [version, setup]);
+  }, [version, setup, JSON.stringify(budgets)]);
 
   const approve = useRef<((d: any) => void) | null>(null);
   useEffect(() => {
@@ -96,26 +113,28 @@ export function AgentProvider({ version, eventRef, children }: { version: string
   }, []);
 
   const send = useCallback(async (text: string) => {
-    setOpen(true); setBusy(true); attached.current = {}; answered.current.clear();
+    setOpen(true); setBusy(true); attached.current = {}; answered.current.clear(); const budget = (flow.current = new Workflow(budgets));
     setTurns((t) => [...t, { who: "you", text }]);
-    await loading.current;
+    // The page may start loading a newer network while an older one is still arriving. A question must meet the newest.
+    for (let seen: unknown = null; seen !== loading.current; ) { seen = loading.current; await loading.current; await new Promise((r) => setTimeout(r)); }
     const e = engine.current;
     if (!e) return setBusy(false);
     const from = e.trace.events.length, started = performance.now();
     try {
       const result = await e.runTurn(text, { slyData: { event_ref: eventRef } });
       const path = [...new Set(e.trace.events.slice(from).filter((x: any) => x.kind === "agent" && x.phase === "end").map((x: any) => String(x.agent ?? x.name)))] as string[];
-      setTurns((t) => [...t, { who: "agent", text: result.text, ms: performance.now() - started, path }]);
+      setTurns((t) => [...t, { who: "agent", text: result.text, ms: performance.now() - started, path }, ...(budget.stopped ? [{ who: "problem" as const, text: `One step did not finish: ${budget.stopped} That step saved nothing.` }] : [])]);
     } catch (error) {
-      setTurns((t) => [...t, { who: "problem", text: `That did not finish: ${(error as Error).message}` }]);
+      setTurns((t) => [...t, { who: "problem", text: budget.stopped ? `I had to stop. ${budget.stopped} Nothing more was done. Anything you approved before that is on the page.` : `That did not finish: ${(error as Error).message}` }]);
     }
+    setSpent(budget.report());
     setEvents(e.trace.events.slice(from));
     setBusy(false);
     dispatchEvent(new CustomEvent("turn-finished"));
-  }, [eventRef]);
+  }, [eventRef, JSON.stringify(budgets)]);
 
   return (
-    <Ctx.Provider value={{ turns, busy, open, setOpen, send, model, events, ready: !!model, restart: () => setSetup((n) => n + 1) }}>
+    <Ctx.Provider value={{ turns, busy, open, setOpen, send, model, events, spent, ready: !!model, restart: () => setSetup((n) => n + 1) }}>
       {children}
       {ask?.kind === "consent" && (
         <Dialog title={`Contact ${ask.label}?`} onClose={() => ask.done("decline")}>

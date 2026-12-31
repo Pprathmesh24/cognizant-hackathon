@@ -59,6 +59,9 @@
 | 53 | An outside service that fails three times in a row is left alone for that wedding only. Repairs are suggested by rules and approved by the couple | One broken service must not slow the rest, and a repair is a change in permission | Retrying by itself. Switching to the likely replacement automatically |
 | 54 | Operations counters are written after the answer has gone, and errors in them are ignored | A wedding never waits for operations. We accept losing a number | Writing them with the action |
 | 55 | The source is public, with free checks on GitHub. Raw reports, screenshots and private notes stay out, and a script reads what is staged before each commit | The owner agreed on 31 December. A leak in Git history is hard to undo | Publishing everything. Trusting a read-through |
+| 56 | One token and call budget for each message, counted in the page, with separate limits on our servers | Partner agents and retries all run in the visitor's browser, so only there can one total cover them. Visitors with their own key are protected too | Limits per agent only. Counting only on our server, which never sees a visitor's own model |
+| 57 | A draft is the arguments of one named tool. A cut or malformed call is asked for once more, then dropped | Half a JSON object can look like a smaller request. Text has no schema | Repairing broken JSON. Reading a draft out of prose or Markdown |
+| 58 | The evaluation container runs without Docker's system-call filter, but with no network, root or capabilities | The official checker refuses to run Chrome without its own sandbox, and the filter blocks that sandbox | Turning Chrome's sandbox off, or changing the checker |
 
 ## Pending with the owner
 

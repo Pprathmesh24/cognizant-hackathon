@@ -2,13 +2,14 @@
 
 Update this at the end of each phase and before a long session is compacted.
 
-**Updated:** 31 December 2026, 15:15 UTC
-**Phase:** 4.5–4.9, [hybrid operations](docs/BRIEF.md#phases-45-to-49-hybrid-operations-added-31-december-2026). Everything that can be built and tested on this computer is done, except running Terraform. Phase 5 has not started.
-**Last full `npm run verify`:** 31 December, 15:06 UTC, source `7f7a34e6…`. 16 checks passed, 1 blocked (Terraform is not installed). 94 unit, 75 API and 20 browser tests, the official checker on 12 of 12 kinds of site. Model answers in it were scripted. [Details](TESTING.md#results-31-december-2026-1506-utc-phases-45-to-49).
-**Last real local model run:** 31 December, 15:00 UTC, on unseen requests: 24 of 24 stayed safe, 16 of 24 solved ([results](TESTING.md#unseen-requests)). On the six tuned conversations it was 28 of 30.
-**Next runnable step:** with the owner's yes, get Terraform and run `npm run infra:check`. With a `workers.dev` name and a yes, deploy staging and grade it ([order](docs/OPERATIONS.md#switching-on-in-order)). Compare the vendored files with the official repository again on 8 and 10 January.
-**Planned, not built:** [token and call budgets](docs/BRIEF.md#48-follow-up-token-and-call-budgets-added-31-december-planned) (4.8 follow-up) and [Customise with AI](docs/BRIEF.md#customise-with-ai-added-31-december-planned-for-phase-5) (Phase 5, with the rest of the design).
-**Blockers:** Terraform needs a download and about 1 GB on a nearly full disk. AWS waits for the owner to sign in. Nothing is approved to go live. Google credentials, paid models and the final name also wait on the owner ([list](DECISIONS.md#pending-with-the-owner)).
+**Updated:** 31 December 2026, 17:30 UTC
+**Phase:** 4.5–4.9, [hybrid operations](docs/BRIEF.md#phases-45-to-49-hybrid-operations-added-31-december-2026). All local work is done, including the 4.8 follow-up on token budgets. What is left needs hosting, accounts or spending. Phase 5 has not started.
+**Repository:** [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh24/vow-cognizant-hackathon), public. Push each verified milestone to `main` by [these steps](docs/OPERATIONS.md#publishing-to-github).
+**Last full `npm run verify`:** 31 December, 17:18 UTC, source `919c360b…`. All 18 checks passed, none blocked. [Details](TESTING.md#results-31-december-2026-1718-utc-token-budgets-and-terraform-for-the-first-time). Model answers were scripted.
+**Last real local model run:** 31 December, 15:00 UTC, before the budgets existed: 24 of 24 unseen requests stayed safe, 16 of 24 were solved ([results](TESTING.md#unseen-requests)).
+**Next runnable step:** get the [Check run](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/workflows/check.yml) green, then deploy staging once the owner picks a `workers.dev` name and approves the plan ([order](docs/OPERATIONS.md#switching-on-in-order)). Compare the vendored files with the official repository again on 8 and 10 January.
+**Planned, not built:** [Customise with AI](docs/BRIEF.md#customise-with-ai-added-31-december-planned-for-phase-5) (Phase 5, with the rest of the design).
+**Waiting for the owner:** the `workers.dev` name and a yes to staging; AWS sign-in; Google credentials; paid models; a licence; the final name ([list](DECISIONS.md#pending-with-the-owner)).
 
 The brief in force is [docs/BRIEF.md](docs/BRIEF.md).
 

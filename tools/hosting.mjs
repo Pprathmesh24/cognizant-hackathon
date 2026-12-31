@@ -18,7 +18,7 @@ export function hosting({ env = "production", domain = null, subdomain = "your-a
   // The first flag lets our Worker fetch a neighbour's public address, as any outside site would.
   const common = { compatibility_flags: ["global_fetch_strictly_public"], observability: { enabled: true } };
   // The default model stays off until spending is approved.
-  const vars = { ...edge.vars, BASE_HOST: base, SCHEME: "https", SITE_PREFIX: p, RELEASE: release, CATERER_URL: `https://${caterer}`, MODEL_UPSTREAM: "", MODEL_NAME: "none", MODEL_DAILY_LIMIT: "1500", MODEL_VISITOR_LIMIT: "150", SITE_POOL: domain ? "" : `site:${size}` };
+  const vars = { ...edge.vars, BASE_HOST: base, SCHEME: "https", SITE_PREFIX: p, RELEASE: release, CATERER_URL: `https://${caterer}`, MODEL_UPSTREAM: "", MODEL_NAME: "none", MODEL_DAILY_LIMIT: "1500", MODEL_VISITOR_LIMIT: "150", MODEL_DAILY_TOKENS: "3000000", SITE_POOL: domain ? "" : `site:${size}` };
   const site = (name, crons) => ({ ...edge, ...common, name, main: "../apps/edge/src/index.ts", vars, triggers: { crons },
     assets: { ...edge.assets, directory: "../apps/edge/public" }, d1_databases: edge.d1_databases.map((d) => ({ ...d, database_name: e.databases.edge, database_id: ids.edge ?? EMPTY, migrations_dir: "../apps/edge/migrations" })),
     ...(domain ? { workers_dev: false, routes: [{ pattern: `${p}*.${domain}/*`, zone_name: domain }] } : { workers_dev: true }) });

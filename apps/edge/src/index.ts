@@ -1,4 +1,4 @@
-import { CHOICES, choose, type Choice, publicPart, randomToken, thumbprint } from "../../../packages/genesis/src/index.ts";
+import { CHOICES, choose, type Choice, publicPart, randomToken, readBudgets, thumbprint } from "../../../packages/genesis/src/index.ts";
 import { type PartnerKey, PARTNERS } from "../../../packages/vow/src/sites.ts";
 import { businesses, type Door, readInput, runAction } from "./actions.ts";
 import { accountPost, accountState, deleteWedding, makeLink, whoIsAccount } from "./accounts.ts";
@@ -108,7 +108,7 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
   if (act) return json(await runAction(request, env, target, act[1] as Door, act[2]!, readInput(request)));
   if (path === "/api/state") {
     const { body, cookies } = await state(request, env, target);
-    return json(body, { cookies });
+    return json({ ...(body as object), budgets: readBudgets(env.MODEL_BUDGETS) }, { cookies });
   }
   if ((path === "/api/memory" || path === "/api/memory/export") && target.kind === "tenant") {
     const { actor } = await whoIs(request, target.w.db, target.w.site.label);

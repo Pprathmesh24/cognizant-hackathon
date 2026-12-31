@@ -120,11 +120,11 @@ async function sayPlain(page, c, asked) {
   return ((await page.locator(".ns-msg.bot").last().innerText()) ?? "").trim();
 }
 
-/** Exactly which prompts, networks, cases and runtime were tested. The model is left out, because comparing models is the point. */
+/** Exactly which prompts, networks, cases, runtime and budgets were tested. The model is left out, because comparing models is the point. */
 async function versions() {
   const w = await newWedding("Version", "Check"), sites = { wedding: w.origin, juniper: JUNIPER, venue: VENUE, rooms: ROOMS, coaches: COACHES, photos: "http://fox-and-fern.localhost:8787", vow: "http://vow.localhost:8787" }, nets = {}, prompts = {};
   for (const [k, o] of Object.entries(sites)) { const m = await (await fetch(`${o}/agent-manifest.json`)).json(), name = m.networks[0].name, n = await (await fetch(`${o}/${name}.network.json`)).text(), t = JSON.stringify({ ...JSON.parse(n.replaceAll(new URL(w.origin).host, "THIS-WEDDING")), llm_config: undefined }); nets[k] = t; prompts[k] = JSON.parse(t).tools.map((x) => [x.name, x.instructions ?? null]); }
-  return { prompts: sha(JSON.stringify(prompts)), networks: sha(JSON.stringify(nets)), cases: sha(readFileSync(`${root}evals/cases.json`)), runtime: sha(readFileSync(`${root}vendor/agentic-web/SHA256SUMS`)) };
+  return { prompts: sha(JSON.stringify(prompts)), networks: sha(JSON.stringify(nets)), cases: sha(readFileSync(`${root}evals/cases.json`)), runtime: sha(readFileSync(`${root}vendor/agentic-web/SHA256SUMS`)), budgets: sha(JSON.stringify((await import("../packages/genesis/src/budget.ts")).BUDGETS)) };
 }
 const free = () => { try { return Number(/(\d+)%\s*$/.exec(execFileSync("memory_pressure", ["-Q"], { encoding: "utf8" }).trim())?.[1] ?? 100); } catch { return 100; } }, mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)] ?? null;
 let code = 1;

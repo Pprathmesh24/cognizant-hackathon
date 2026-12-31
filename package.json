@@ -23,8 +23,10 @@
     "docs:check": "node tools/docs-check.mjs",
     "workflows:check": "node tools/workflow-check.mjs",
     "publish:check": "node tools/publish-check.mjs",
+    "docker:check": "node tools/docker-check.mjs",
     "infra:check": "node tools/infra-check.mjs",
     "evals": "node tools/evals.mjs",
+    "budgets": "node tools/budgets.mjs",
     "incident": "node tools/incident.mjs",
     "evidence": "node tools/evidence.mjs"
   },

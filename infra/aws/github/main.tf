@@ -13,7 +13,7 @@ variable "account_id" {
   }
 }
 variable "subject" {
-  description = "Exactly what GitHub says about the job, for example repo:owner@1/name@2:environment:aws-ops. Newer repositories include the ids."
+  description = "Exactly what GitHub says about the job, with the owner and repository ids. For this repository: repo:Pprathmesh24@136512949/vow-cognizant-hackathon@1514508319:environment:aws-ops"
   type        = string
   validation {
     condition     = can(regex("^repo:[A-Za-z0-9_.-]+(@[0-9]+)?/[A-Za-z0-9_.-]+(@[0-9]+)?:environment:aws-ops$", var.subject))

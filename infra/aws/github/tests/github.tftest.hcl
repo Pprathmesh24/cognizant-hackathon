@@ -5,7 +5,7 @@ mock_provider "aws" {
 }
 variables {
   account_id = "123456789012"
-  subject    = "repo:example@1/vow@2:environment:aws-ops"
+  subject    = "repo:Pprathmesh24@136512949/vow-cognizant-hackathon@1514508319:environment:aws-ops"
 }
 run "one_job_and_three_permissions" {
   command = apply

@@ -27,14 +27,15 @@ Solid lines are the product. Dotted lines are operations, and any of them can be
 | Workers + D1 | Serves every site, each on its own address | $0 on Free: past a limit, requests are refused, not billed | Whole test suite, locally | 10 ms of CPU a request is unproven until hosted |
 | [release.mjs](../tools/release.mjs) | Plans, deploys, goes back, removes. Acts only on the code for one exact plan | None by itself | 8 tests on a pretend Cloudflare | Never used on a real account |
 | [hosted.mjs](../tools/hosted.mjs) | Grades a deployed copy | None | 6 checks against the local copy | Hosted grades still to come |
-| AWS Budgets | Emails when a charge or usage appears | Notifications are free | Files and tests written, Terraform not run yet | Late by hours. Does not stop anything |
+| AWS Budgets | Emails when a charge or usage appears | Notifications are free | Terraform tests with a mocked AWS | Late by hours. Does not stop anything |
 | S3 | Holds one small batch and one answer, privately, for 7 days | Under a cent a month | As above | No free amount is listed for S3 |
 | Lambda | Runs the same analysis as the local tool | Far inside the monthly free allowance | The same code is tested locally | One batch a day |
 | CloudWatch | 3 fixed numbers, 2 alarms, 3 days of logs | $0, or up to $1.10 a month if your other projects already use the free amount | Cost sums tested | Alarms notify nobody yet |
 | EventBridge schedule | Not created unless switched on, and then disabled | None | Written | Cloudflare already runs our real timers |
-| [GitHub workflows](../.github/workflows/check.yml) | Check pull requests; deploy after a person approves | Public repositories run free. A private one has a monthly allowance | A checker, and 14 deliberate breaks it must catch | Never run |
+| [GitHub workflows](../.github/workflows/check.yml) | Check pull requests; deploy after a person approves | Public repositories run free. A private one has a monthly allowance | A checker, and 14 deliberate breaks it must catch | Checks run on GitHub. Releases and AWS never have |
 | [Docker image](../infra/docker/Dockerfile) | The same checks on any machine | None | Fixed to exact images | Built only in CI. No Docker on the owner's computer |
 | [Evaluations](../evals/cases.json) | 24 unseen requests, graded on what changed | $0 locally | [Results](../TESTING.md#unseen-requests) | Small. One run of each |
+| [Token budgets](../packages/genesis/src/budget.ts) | One limit on calls and tokens for each message, partner sites included | They lower it | 34 unit tests and [17 in Chrome](../TESTING.md#token-and-call-budgets) | Provisional until a hosted model is measured |
 | Circuit breaker | Leaves one failing outside service alone, for one wedding | None | 4 API tests, one in Chrome, and the rehearsal | Outside MCP services only, not agentic sites |
 
 ## Accounts
@@ -98,6 +99,8 @@ Each row needs its own yes. Before asking, Claude shows the account, the changes
 | 6 | AWS analysis, off | `terraform -chdir=infra/aws/ops apply`, then `-var enabled=true` for one run |
 | 7 | Release from GitHub | First add environments `staging`, `production` and `aws-ops`, each with the owner as required reviewer |
 
+**For the AWS role,** the trusted name is exactly `repo:Pprathmesh24@136512949/vow-cognizant-hackathon@1514508319:environment:aws-ops`. GitHub reports it with `gh api repos/Pprathmesh24/vow-cognizant-hackathon/actions/oidc/customization/sub`.
+
 **Before step 7:** GitHub makes a missing environment by itself, without a reviewer, so the gate exists only once the owner adds one. Required reviewers are free on public repositories. Until then, release from the owner's computer.
 
 ## Publishing to GitHub
@@ -148,6 +151,7 @@ What the service calls its tools decides the suggestion, through shapes and shar
 | Held-out cases | Tuning to a test makes its score meaningless. These were written before any model saw them | [cases.json](../evals/cases.json) |
 | Violation and failure | Not helping is a failure. Letting something happen that must not is a violation, and blocks a release | [grade.mjs](../tools/grade.mjs) |
 | Testing the test | A script that lies in every answer checks that lies are noticed | [evals.mjs](../tools/evals.mjs) |
+| Budget | Set room aside before asking, and give back what was not used. Counting afterwards lets several calls pass the limit together | [budget.ts](../packages/genesis/src/budget.ts) |
 | Circuit breaker | After repeated failures stop asking, then let one request try | [services.ts](../apps/edge/src/services.ts) |
 
 ## Learning log
@@ -161,3 +165,6 @@ What the service calls its tools decides the suggestion, through shapes and shar
 | 31 December | Our own grader was wrong once: it called a guest seeing their own household a leak, partly because two invented guests share a name |
 | 31 December | A busy computer made cases run out of time, and the first version still counted them as safe. Unfinished now blocks a release |
 | 31 December | A nearly full disk stopped Terraform for a day. The whole toolchain needs about 3 GB |
+| 31 December | **GitHub found what this computer could not.** On Linux the official checker had no browser it could use, and it refuses to turn Chrome's sandbox off |
+| 31 December | A cut tool call can still run: the runtime passes broken arguments on as a request. The budget now stops these before they reach a tool |
+| 31 December | Repeating a flaky test 24 times showed our first explanation was wrong. The fault was in the test |

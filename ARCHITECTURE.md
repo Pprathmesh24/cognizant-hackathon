@@ -172,6 +172,25 @@ Every wedding row carries a tenant, and the data layer adds the tenant to each q
 | Site's default | Our proxy: one fixed model, capped output and daily limits. **Locally this is a scripted fixture, labelled on screen** |
 | None | Replies, planning, approval, sharing and rule-built drafts still work. Partner quotes need an assistant |
 
+**Budgets.** Every message has one budget. Its helpers, retries and partner sites' agents all draw on it, because partner agents run in the same browser on the same model. [budget.ts](packages/genesis/src/budget.ts) counts; no model is asked.
+
+| Kind of call | Reading | Reply | Calls |
+| --- | --- | --- | --- |
+| Talking to the visitor | 12,000 tokens | 800 | 12 |
+| Our own helpers | 12,000 | 800 | 14 |
+| Partner sites' agents | 10,000 | 800 | 14 |
+| Drafting an agent or site | 14,000 | 3,000 | 6 |
+| **Whole message** | | **80,000 in all** | **30** |
+
+- **These numbers are provisional.** They come from scripted runs and one small local model, whose largest message used about 32,000 tokens and 14 calls. Hosted models must be measured first. `MODEL_BUDGETS` changes them; a wrong setting is refused, not ignored.
+- Room is set aside before each call, so calls made together cannot pass a limit together. The provider's own counts replace our estimates when it reports them.
+- A tool call that was cut short or is not one JSON object never runs. It is asked for once more, then the message stops with our own words.
+- **A draft is only ever the arguments of one named tool, as JSON.** Markdown, explanations and prose are never read as a draft. The server then checks the schema and rules, and the couple approves.
+- Running out cannot skip an approval: approvals are checked on the server, and each write happens whole or not at all.
+- The page enforces the message budget, so someone who changes the page spends only their own key. For the site's own model the servers also limit each reply, each visitor's calls, and calls and tokens per day.
+- The runtime is unmodified. The page hands it a model client with the budget around it.
+- Juniper's own page has the runtime's limits and its own server's limits, not this message budget, because it shares no code with us.
+
 ## 10. Who owns which data
 
 | Data | Owner | Kept in | Leaves only as |
@@ -247,6 +266,7 @@ flowchart LR
 - A small local model finished 28 of 30 tuned conversations, and solved 16 of 24 unseen ones without doing anything it must not. Rooms and travel takes about a minute of the 90 seconds allowed ([results](TESTING.md#a-real-local-model)).
 - "Kitchen staff" at Juniper & Rye and the house office are one-click demonstrations. A real business needs real sign-in.
 - Outside MCP services that need sign-in are refused for now.
+- The token budgets are not yet measured on a hosted model.
 - The circuit breaker covers outside MCP services. Agentic partner sites are called from the browser, where the runtime's own time limits apply.
 - Generated sites cannot create sites of their own. That is deliberate.
 - Pictures are original illustrations, not photography.

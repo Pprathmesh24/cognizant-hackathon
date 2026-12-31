@@ -1,0 +1,123 @@
+/**
+ * Token and call budgets for one message and everything it sets off: every agent, every retry and
+ * every partner's network. Fixed code counts; no model is asked. Estimates are characters / 4, and
+ * the provider's own numbers replace them when it reports any.
+ */
+export type TaskKind = "chat" | "tool" | "partner" | "draft";
+export interface Budgets { tasks: Record<TaskKind, { input: number; output: number; calls: number }>; workflow: { calls: number; tokens: number }; retries: number }
+
+/** Provisional. Set from scripted runs and one small local model, with room to spare. Measure hosted models before trusting them. */
+export const BUDGETS: Budgets = {
+  tasks: {
+    chat: { input: 12_000, output: 800, calls: 12 },
+    tool: { input: 12_000, output: 800, calls: 14 },
+    partner: { input: 10_000, output: 800, calls: 14 },
+    // The configuration of a new agent or site is longer than any answer.
+    draft: { input: 14_000, output: 3_000, calls: 6 },
+  },
+  workflow: { calls: 30, tokens: 80_000 },
+  retries: 1,
+};
+/** No setting may go above these. */
+const MOST = { input: 60_000, output: 8_000, calls: 60, tokens: 400_000, retries: 2 };
+
+/** Reads an operator's changes, such as {"workflow":{"calls":20}}. Anything unknown or out of range is an error, never ignored. */
+export function readBudgets(text: string | undefined): Budgets {
+  if (!text?.trim()) return BUDGETS;
+  const given = JSON.parse(text), next = structuredClone(BUDGETS) as Record<string, any>;
+  const merge = (to: Record<string, any>, from: unknown, path: string) => {
+    if (!from || typeof from !== "object" || Array.isArray(from)) throw new Error(`${path || "budgets"} must be an object`);
+    for (const [k, v] of Object.entries(from)) {
+      const at = path ? `${path}.${k}` : k; if (!Object.hasOwn(to, k)) throw new Error(`${at} is not a budget`);
+      if (typeof to[k] === "object") { merge(to[k], v, at); continue; }
+      const least = k === "retries" ? 0 : 1; if (!Number.isInteger(v) || (v as number) < least || (v as number) > MOST[k as keyof typeof MOST]) throw new Error(`${at} must be a whole number from ${least} to ${MOST[k as keyof typeof MOST]}`);
+      to[k] = v;
+    }
+  };
+  merge(next, given, ""); return next as Budgets;
+}
+
+export const estimateTokens = (value: unknown) => Math.ceil((typeof value === "string" ? value : JSON.stringify(value) ?? "").length / 4);
+/** A limit was reached or a reply was unusable. The words are ours, so a person sees what happened and not a model's version of it. */
+export class BudgetStop extends Error { override name = "BudgetStop"; }
+interface Ticket { kind: TaskKind; input: number; output: number; open: boolean }
+const NAMES: Record<TaskKind, string> = { chat: "talking to you", tool: "helpers", partner: "partner sites", draft: "drafting" };
+const LEAST_REPLY = 64;
+
+/** The running total for one message. Room is set aside before a call, so calls made at the same moment cannot pass the limit together. */
+export class Workflow {
+  readonly budgets: Budgets; calls = 0; tokens = 0; measured = 0; retries = 0; stopped: string | null = null;
+  private held = 0; readonly kinds: Record<TaskKind, { calls: number; input: number; output: number }>;
+  constructor(budgets: Budgets = BUDGETS) { this.budgets = budgets; const none = () => ({ calls: 0, input: 0, output: 0 }); this.kinds = { chat: none(), tool: none(), partner: none(), draft: none() }; }
+
+  stop(why: string): never { this.stopped ??= why; throw new BudgetStop(why); }
+  open(kind: TaskKind, input: number): Ticket {
+    const { tasks, workflow } = this.budgets, task = tasks[kind], used = this.kinds[kind], left = workflow.tokens - this.tokens - this.held - input;
+    if (this.calls >= workflow.calls) this.stop(`This request reached its limit of ${workflow.calls} model calls.`);
+    if (used.calls >= task.calls) this.stop(`This request reached its limit of ${task.calls} model calls for ${NAMES[kind]}.`);
+    if (input > task.input) this.stop(`This step needs about ${input} tokens of reading. The limit for ${NAMES[kind]} is ${task.input}.`);
+    if (left < Math.min(LEAST_REPLY, task.output)) this.stop(`This request reached its limit of ${workflow.tokens} tokens.`);
+    const output = Math.min(task.output, left); this.calls++; used.calls++; this.held += input + output;
+    return { kind, input, output, open: true };
+  }
+  /** Without the provider's numbers, a call that may have been charged counts in full. */
+  close(t: Ticket, usage?: { input?: number; output?: number; measured?: boolean } | null) {
+    if (!t.open) return; t.open = false; this.held -= t.input + t.output;
+    const input = usage?.input ?? t.input, output = usage?.output ?? t.output, used = this.kinds[t.kind];
+    this.tokens += input + output; used.input = Math.max(used.input, input); used.output = Math.max(used.output, output); if (usage?.measured) this.measured++;
+  }
+  report() { return { calls: this.calls, tokens: this.tokens, measured_calls: this.measured, retries: this.retries, stopped: this.stopped, largest: this.kinds, limits: this.budgets }; }
+}
+
+export interface ModelReply { content: string; toolCalls: Array<{ function: { name: string; arguments?: string } }>; finishReason?: string | null; model?: string | null; usage?: Record<string, number> | null }
+export interface ModelRequest { messages: any[]; tools?: any[]; [k: string]: any }
+interface Client { chat: (r: any) => Promise<ModelReply> }
+const plain = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+const isObject = (text: string | undefined) => { if (!text) return true; try { return plain(JSON.parse(text)); } catch { return false; } };
+
+/** Why a reply must not be used, or null. A cut or malformed tool call never runs, because half an argument can still look like a request. */
+export function unusable(r: ModelReply, must: string | null = null): string | null {
+  const cut = r.finishReason === "length" || r.finishReason === "max_tokens";
+  if (cut && (r.toolCalls.length || must || !r.content.trim())) return "was cut short";
+  if (r.toolCalls.some((t) => !isObject(t.function.arguments))) return "was not valid JSON";
+  if (must && (r.toolCalls.length !== 1 || r.toolCalls[0]!.function.name !== must)) return "was not the draft it had to be";
+  return null;
+}
+
+/** Sends one call with an output limit, and for a draft the one tool it must fill in. The client itself takes neither, so its request is completed on the way out. */
+function send(client: Client, r: ModelRequest, max: number, must: string | null, field: string): Promise<ModelReply> {
+  const real = globalThis.fetch;
+  globalThis.fetch = ((url: any, init: any) => real(url, { ...init, body: JSON.stringify({ ...JSON.parse(init.body), [field]: max, ...(must ? { tool_choice: { type: "function", function: { name: must } } } : {}) }) })) as typeof fetch;
+  // The client reaches fetch before it first waits, so nothing else on the page ever sees this.
+  try { return client.chat(r); } finally { globalThis.fetch = real; }
+}
+
+/**
+ * The same model client, inside a budget. `must` names the one tool a reply has to fill in when an agent
+ * draft is due: its arguments are the draft, as JSON, and any other words are dropped.
+ */
+export function withBudget<C extends Client>(client: C, workflow: Workflow, kind: (r: ModelRequest) => TaskKind, must: (r: ModelRequest) => string | null = () => null): C {
+  let field = "max_tokens";
+  const chat = async (r: ModelRequest): Promise<ModelReply> => {
+    const task = kind(r), due = must(r); let force = due, note: string | null = null, tries = 0, adjusted = 0;
+    for (;;) {
+      const messages = note ? [...r.messages, { role: "user", content: note }] : r.messages, ticket = workflow.open(task, estimateTokens([messages, r.tools ?? []])); let reply: ModelReply;
+      try { reply = await send(client, { ...r, messages }, ticket.output, force, field); }
+      catch (e) {
+        const status = Number((e as { status?: number }).status), refused = status >= 400 && status < 500; workflow.close(ticket, refused ? { input: 0, output: 0 } : null);
+        // Some providers name the limit differently, and some cannot be told which tool to use. The rules for the reply stay the same.
+        if (status === 400 && adjusted++ < 2) { if (field === "max_tokens" && /max_completion_tokens/.test(String((e as { body?: string }).body))) { field = "max_completion_tokens"; continue; } if (force) { force = null; continue; } }
+        throw e;
+      }
+      const u = reply.usage, known = Number.isFinite(u?.prompt_tokens) && Number.isFinite(u?.completion_tokens);
+      workflow.close(ticket, known ? { input: u!.prompt_tokens!, output: u!.completion_tokens!, measured: true } : { input: ticket.input, output: estimateTokens([reply.content, reply.toolCalls]) });
+      // A site's own notice, such as "the free allowance is used up", is for the person. Trying again would not help.
+      if (due && reply.model === "notice") workflow.stop(reply.content);
+      const bad = unusable(reply, due);
+      if (!bad) return due ? { ...reply, content: "" } : reply.finishReason === "length" && reply.content ? { ...reply, content: `${reply.content.trimEnd()}… (This answer was cut short.)` } : reply;
+      if (tries++ >= workflow.budgets.retries) workflow.stop(`${task === "draft" ? "The draft" : "A step"} ${bad}${tries > 1 ? `, ${tries} times` : ""}. It was not used.`);
+      workflow.retries++; note = `Your last reply ${bad}. Send only the tool call, complete and shorter, with arguments that are one JSON object. No Markdown and no explanation.`;
+    }
+  };
+  return Object.create(client, { chat: { value: chat } }) as C;
+}

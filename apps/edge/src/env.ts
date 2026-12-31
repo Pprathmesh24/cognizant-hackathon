@@ -9,6 +9,10 @@ export interface Env {
   MODEL_NAME: string;
   MODEL_DAILY_LIMIT: string;
   MODEL_VISITOR_LIMIT: string;
+  /** Tokens the default model may use in a day, counted before each call. */
+  MODEL_DAILY_TOKENS: string;
+  /** Changes to the budgets in Genesis, as JSON. Empty means none. */
+  MODEL_BUDGETS?: string;
   BYOK_ROUTER: string;
   /** Without a wildcard domain: how many ready-made addresses there are, as "site:24" for site-01 to site-24. Empty means any address works. */
   SITE_POOL?: string;

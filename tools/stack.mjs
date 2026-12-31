@@ -32,7 +32,7 @@ export async function startStack({ fresh = false, quiet = true, state = fresh ? 
   run("google-standin", "node", [`${root}tools/google-standin.mjs`, "8801"], root);
   // Two Workers with two databases, as they would be when hosted.
   run("juniper", wrangler, ["dev", "--port", "8790", "--inspector-port", "9231", "--persist-to", state, "--show-interactive-dev-session=false", ...more([["base", "MODEL_BASE"], ["name", "MODEL_NAME"]])], juniper);
-  const worker = run("worker", wrangler, ["dev", "--test-scheduled", "--port", "8787", "--persist-to", state, "--show-interactive-dev-session=false", "--var", "GOOGLE_STANDIN:http://127.0.0.1:8801", ...more([["base", "MODEL_UPSTREAM"], ["name", "MODEL_NAME"], ["usage", "USAGE_LOG"], ["limit", "MODEL_DAILY_LIMIT"], ["limit", "MODEL_VISITOR_LIMIT"]])], edge);
+  const worker = run("worker", wrangler, ["dev", "--test-scheduled", "--port", "8787", "--persist-to", state, "--show-interactive-dev-session=false", "--var", "GOOGLE_STANDIN:http://127.0.0.1:8801", ...more([["base", "MODEL_UPSTREAM"], ["name", "MODEL_NAME"], ["usage", "USAGE_LOG"], ["limit", "MODEL_DAILY_LIMIT"], ["limit", "MODEL_VISITOR_LIMIT"], ["tokens", "MODEL_DAILY_TOKENS"], ["budgets", "MODEL_BUDGETS"]])], edge);
   const stop = () => { for (const c of children) { try { process.kill(-c.pid, "SIGTERM"); } catch {} } };
   process.once("exit", stop); // also when the calling script breaks
   const ready = async (url) => { for (let i = 0; i < 300; i++) { if (await fetch(url).then((r) => r.ok, () => false)) return; await new Promise((f) => setTimeout(f, 100)); } stop(); throw new Error(`${url} did not start.\n${worker.log}`); };
