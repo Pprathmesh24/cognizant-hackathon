@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useAgent } from "./agent.tsx";
 import { post, type State } from "./api.ts";
 import { Copy, day as longDay, Dialog, when } from "./parts.tsx";
+import { postReading, visit } from "./visit.ts";
 
 type Props = { state: State; reload: () => Promise<void> };
 const STATUS: Record<string, string> = { found: "Not in use yet", waiting: "Waiting for your approval", active: "Connected", review: "Paused, because it changed", pending: "Sign-in not finished", unfinished: "Sign-in not finished", broken: "Needs reconnecting" };
@@ -14,7 +15,7 @@ export function Connections({ state, reload }: Props) {
     const m = /^#connect=(.*)$/.exec(location.hash);
     if (m) { const t = decodeURIComponent(m[1]!); setNote(t === "ok" ? "Connected." : t); history.replaceState(null, "", location.pathname); }
   }, []);
-  const g = state.google, act = async (path: string, body: object, good = "") => { const r = await post(path, body); setNote(r.ok ? (r.note ?? r.answered ?? good) : r.reason); await reload(); return r; };
+  const g = state.google, act = async (path: string, body: object, good = "") => { const r = await postReading(path, body as Record<string, unknown>); setNote(r.ok ? (r.note ?? r.answered ?? good) : r.reason); await reload(); return r; };
   return (
     <section className="connections" aria-label="Connected services"><h3>Connected services</h3>
       <button onClick={() => setOpen(true)} aria-haspopup="dialog"><span aria-hidden="true">+ </span>Connect a service</button>
@@ -38,16 +39,16 @@ function Google({ service, label, onProblem }: { service: string; label: string;
 }
 
 function Add({ state, reload, close, say }: Props & { close: () => void; say: (t: string) => void }) {
-  const [url, setUrl] = useState(""), [agree, setAgree] = useState(false), [problem, setProblem] = useState(""), [busy, setBusy] = useState(false), g = state.google;
-  const find = async (e: FormEvent) => { e.preventDefault(); setBusy(true); const r = await post("/api/service/discover", { url, consent: agree }); setBusy(false); if (!r.ok) return setProblem(r.reason); await reload(); say(`${r.service} answered. Look at what it offers before you decide.`); close(); };
+  const [url, setUrl] = useState(""), [agree, setAgree] = useState(false), [problem, setProblem] = useState(""), [busy, setBusy] = useState(false), [kind, setKind] = useState<"discover" | "site">("discover"), g = state.google;
+  const find = async (e: FormEvent) => { e.preventDefault(); setProblem(""); setBusy(true); const r = await postReading(`/api/service/${kind}`, { url, consent: agree }); setBusy(false); if (!r.ok) return setProblem(r.reason); await reload(); say(`${r.service} answered. Look at what it offers before you decide.`); close(); };
   return (
     <>
       {g.services.map((s: any) => { const mine = s.connections.find((c: any) => c.status === "active" && (c.mine || s.service !== "calendar")); return (
         <section key={s.service}><h3>{s.name}</h3><ul>{s.permissions.map((p: string) => <li key={p}>{p}</li>)}</ul>
           {mine ? <p>Connected.</p> : g.mode === "off" ? <p>Not available yet. The owner of this site has to set up Google sign-in first.</p> : !g.ready ? <p>Keep this wedding with an account first. A disposable demo can't hold access to Google.</p> : <><Google service={s.service} label={`Connect ${s.name}`} onProblem={setProblem} />{g.mode === "standin" && <p>This opens a practice stand-in on this computer. It is not Google.</p>}</>}</section>); })}
-      <section><h3>Another service, by its MCP address</h3>
-        <form onSubmit={(e) => void find(e)}><label>Address<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/mcp" required /></label>
-          <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required /> Vow's server may contact this address and read what it offers. Nothing about your wedding is sent.</label>
+      <section><h3>Another service, by its address</h3>
+        <form onSubmit={(e) => void find(e)}><label>What is at this address?<select value={kind} onChange={(e) => setKind(e.target.value as "site")}><option value="discover">An MCP service</option><option value="site">An agentic website that shares tools</option></select></label><label>Address<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === "site" ? "https://example.com/" : "https://example.com/mcp"} required /></label>
+          <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required /> Vow's server{kind === "site" && " and this browser"} may contact this address and read what it offers. Nothing about your wedding is sent.</label>
           <button disabled={busy}>{busy ? "Looking" : "See what it offers"}</button></form></section>
       <section><h3>A business with its own agentic website</h3><p>Add it by address under <a href="#businesses" onClick={close}>Businesses</a>. Its assistant and yours can then talk to each other.</p></section>
       {problem && <p role="alert" className="problem">{problem}</p>}<button className="quiet" onClick={close}>Close</button>
@@ -67,7 +68,7 @@ function Outside({ s, act, state, reload }: { s: any; act: (p: string, b: object
       {choosing && <fieldset><legend>What may your assistant use?</legend><p>These words come from the service. We have not checked them.</p>{s.tools.map((t: any) => <label className="check" key={t.name}><input type="checkbox" checked={use.includes(t.name)} onChange={(e) => setUse(e.target.checked ? [...use, t.name] : use.filter((u) => u !== t.name))} /> <span><strong>{t.title}</strong>. {t.about} <em>{t.readOnly ? "It says it only reads." : "It can change something, so you are asked each time."}</em></span></label>)}</fieldset>}
       {s.refused.length > 0 && <details><summary>{s.refused.length} not usable</summary><ul>{s.refused.map((r: any, i: number) => <li key={i}>{r.tool}: {r.why}.</li>)}</ul></details>}
       {s.status === "waiting" && <div className="draft"><h4>{s.blueprint.title}</h4><p>{s.blueprint.purpose}. It lives in your planning page, because only you use it, so it needs no website of its own.</p>
-        <ul><li>It can use: {s.tools.filter((t: any) => t.allowed).map((t: any) => t.title).join(", ")}</li><li>It sends {s.host} only what you type or ask for. No guest details.</li><li>Cost: nothing extra from us. Questions you ask it use your assistant's model.</li><li>You can disconnect it at any time.</li></ul></div>}
+        <ul><li>It can use: {s.tools.filter((t: any) => t.allowed).map((t: any) => t.title).join(", ")}</li><li>It sends {s.host} only what you type or ask for. No guest details.</li><li>Cost: nothing extra from us. Questions you ask it use your assistant's model.</li>{s.via === "site" && <li>Your browser asks {s.host} directly. You see exactly what is sent, and agree, each time.</li>}<li>You can disconnect it at any time.</li></ul></div>}
       <div className="actions">
         {choosing && <button disabled={!use.length} onClick={() => void act("/api/service/draft", { id: s.id, tools: use }, "Drafted. Nothing is switched on yet.")}>Draft a helper</button>}
         {choosing && <button className="quiet" disabled={a.busy} onClick={() => void a.send("Please design a helper for the service we just added.")}>Ask the assistant to draft it</button>}
@@ -84,18 +85,18 @@ function Outside({ s, act, state, reload }: { s: any; act: (p: string, b: object
 export function ServiceModule({ s }: { s: any }) {
   const tools = s.tools.filter((t: any) => t.allowed), [pick, setPick] = useState(tools[0]?.name), t = tools.find((x: any) => x.name === pick) ?? tools[0];
   if (!t) return null;
-  return <section className="module" aria-label={s.name}><h4>{s.name}</h4>{tools.length > 1 && <label>What would you like?<select value={t.name} onChange={(e) => setPick(e.target.value)}>{tools.map((x: any) => <option key={x.name} value={x.name}>{x.title}</option>)}</select></label>}<ToolForm key={t.name} t={t} from={s.name} /></section>;
+  return <section className="module" aria-label={s.name}><h4>{s.name}</h4>{tools.length > 1 && <label>What would you like?<select value={t.name} onChange={(e) => setPick(e.target.value)}>{tools.map((x: any) => <option key={x.name} value={x.name}>{x.title}</option>)}</select></label>}<ToolForm key={t.name} t={t} from={s.name} asks={s.via === "site"} /></section>;
 }
-function ToolForm({ t, from }: { t: any; from: string }) {
+function ToolForm({ t, from, asks }: { t: any; from: string; asks: boolean }) {
   const [answer, setAnswer] = useState<any>(null), [ask, setAsk] = useState<any>(null), [busy, setBusy] = useState(false);
-  const run = async (args: object, approval?: string) => { setBusy(true); setAsk(null); setAnswer(await post(`/api/act/${t.name}`, { args, approval, request_id: crypto.randomUUID() })); setBusy(false); };
+  const run = async (args: object, approval?: string) => { setBusy(true); setAsk(null); const r = await post(`/api/act/${t.name}`, { args, approval, request_id: crypto.randomUUID() }); setAnswer(r.visit ? await visit(r.visit) : r); setBusy(false); };
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const f = new FormData(e.currentTarget), args: Record<string, unknown> = {};
     for (const x of t.fields) {
       const v = String(f.get(x.name) ?? "").trim();
       if (x.kind === "yesno") { if (x.required || f.has(x.name)) args[x.name] = f.has(x.name); } else if (x.kind === "list") { const l = x.options ? f.getAll(x.name).map(String) : v.split(",").map((i) => i.trim()).filter(Boolean); if (l.length || x.required) args[x.name] = l; } else if (v) args[x.name] = x.kind === "number" ? Number(v) : v;
     }
-    if (t.readOnly) return run(args);
+    if (t.readOnly && !asks) return run(args);
     const { getReview } = await import("./api.ts"); const shown = await getReview(t.name, args, {}); if (shown.ok) setAsk({ ...shown, args }); else setAnswer(shown);
   };
   return (
@@ -106,7 +107,7 @@ function ToolForm({ t, from }: { t: any; from: string }) {
         : <label key={x.name}>{x.label}{!x.required && ", if you like"}{x.help && <small> {x.help}</small>}{x.kind === "choice" ? <select name={x.name} required={x.required}>{!x.required && <option value="" />}{x.options.map((o: string) => <option key={o}>{o}</option>)}</select> : <input name={x.name} type={x.kind === "number" ? "number" : x.kind === "date" ? "date" : "text"} min={x.min} max={x.max} step={x.step ?? (x.kind === "number" ? "any" : undefined)} maxLength={x.maxLength} required={x.required} />}</label>)}
       <button disabled={busy}>{busy ? "Asking" : `Ask ${from}`}</button>
       {ask && <Dialog title={ask.title} onClose={() => setAsk(null)}><ul>{ask.lines.map((l: string, i: number) => <li key={i}>{l}</li>)}</ul><button onClick={() => void run(ask.args, ask.approval)}>Yes, send this</button> <button className="quiet" type="button" onClick={() => setAsk(null)}>Don't do this</button></Dialog>}
-      {answer && <div role="status">{answer.ok ? <><p>{answer.from} answered. This comes from them, and we have not checked it.</p><Value v={answer.answer} /></> : <p className="problem">{answer.reason}</p>}</div>}
+      {answer && <div role="status">{answer.ok ? <><p>{answer.from} answered. This comes from them, and we have not checked it. Don't rely on it alone where someone's health is at stake.</p><Value v={answer.answer} /></> : <p className="problem">{answer.reason}</p>}</div>}
     </form>
   );
 }

@@ -14,6 +14,7 @@
     "test": "vitest run tests/unit",
     "test:api": "node tools/with-stack.mjs vitest run tests/api",
     "test:addresses": "TEST_SITE_POOL=site:4 node tools/with-stack.mjs vitest run tests/pool",
+    "test:interop": "node tools/interop.mjs",
     "test:browser": "node tools/with-stack.mjs playwright test",
     "conformance": "node tools/with-stack.mjs node tools/conformance.mjs",
     "measure": "node tools/flows.mjs",

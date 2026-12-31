@@ -1,3 +1,4 @@
+import { findHelp } from "./reuse.ts";
 import { authorise, type Blueprint, blueprintHash, checkBlueprint, checkCompiled, claimedIssuer, type CompiledSite, compileSite, freshSuggestion, type Grant, mayAct, randomToken, type Review, type Suggestion, verify } from "../../../packages/genesis/src/index.ts";
 import { type CoachQuote } from "../../../packages/vow/src/coach.ts";
 import { currentCard, groundTruth, HOST_RULES, ruleDraft, RULES } from "../../../packages/vow/src/expansion.ts";
@@ -143,7 +144,7 @@ export class Wedding {
   }
   /** Outside services in use now. One that changed or is waiting is not here, so no agent can reach it. */
   connected() {
-    return this.once("connected", async (): Promise<Connected[]> => (await this.db.all<{ id: string; contract: string; blueprint: string }>("SELECT id, contract, blueprint FROM connections WHERE tenant_id = ?1 AND kind = 'mcp' AND status = 'active' ORDER BY created_at, id")).map((c) => ({ id: c.id, contract: JSON.parse(c.contract), blueprint: JSON.parse(c.blueprint) })));
+    return this.once("connected", async (): Promise<Connected[]> => (await this.db.all<{ id: string; contract: string; blueprint: string; via: "mcp" | "site"; url: string }>("SELECT id, contract, blueprint, via, url FROM connections WHERE tenant_id = ?1 AND kind = 'mcp' AND status = 'active' ORDER BY created_at, id")).map((c) => ({ id: c.id, contract: JSON.parse(c.contract), blueprint: JSON.parse(c.blueprint), site: c.via === "site" ? new URL(c.url).origin : undefined })));
   }
   /** Names a new helper may not take. */
   async agentNames(except = "") {
@@ -328,6 +329,7 @@ export const WEDDING_HANDLERS: Record<string, Handler> = {
       settled: [...states.values()].filter((s) => s.state !== "open" && s.state !== "exploring").map((s) => ({ need: s.key, state: s.state, handled_by: s.owner })),
     };
   },
+  find_help: async (call) => { only(call, "couple"); return findHelp(call.w, String(call.args.need)); },
   recall_decisions: async (call) => { only(call, "couple"); return recall(call.w, call.args); },
   remember_preference: async (call) => { only(call, "couple"); return savePreference(call.w, call.actor, call.args, "assistant"); },
   get_meal_totals: async (call) => {

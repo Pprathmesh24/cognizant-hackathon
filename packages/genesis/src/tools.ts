@@ -83,6 +83,21 @@ export function readContract(service: unknown, rawTools: unknown, host: string):
   }
   return { contract: { service: safeText(service, 60) || host, tools }, refused };
 }
+/**
+ * The actions an agentic site shares through its bridge, as its own page lists them, in the shape
+ * `readContract` takes. A person's browser asks for them. Only reads are kept: a change is
+ * confirmed in the owning site's window, and a network that calls that site already does so.
+ */
+export function sharedActions(catalog: unknown): { tools: unknown[]; refused: Array<{ tool: string; why: string }> } {
+  const tools: unknown[] = [], refused: Array<{ tool: string; why: string }> = [];
+  for (const a of (Array.isArray(catalog) ? catalog : []).slice(0, 60) as any[]) {
+    const tool = NAME.test(String(a?.name ?? "")) ? String(a.name) : "unnamed tool";
+    if (a?.effect !== "read" || (a.availability && a.availability !== "bridge")) refused.push({ tool, why: "it can change something there, so it is used on that site's own page" });
+    else tools.push({ name: a.name, description: a.description, inputSchema: a.inputSchema, annotations: { readOnlyHint: true } });
+  }
+  return { tools, refused };
+}
+
 export const contractHash = (c: Contract) => sha256(canonical(c));
 
 /** Our name for each tool: from the connection and the tool, never colliding. */
@@ -96,9 +111,10 @@ export function toolNames(id: string, c: Contract): Map<string, ServiceTool> {
   return out;
 }
 
-export function serviceCapabilities(id: string, c: Contract): Capability[] {
+/** `asks`: every use leaves for another site from the visitor's browser, so every use is agreed to first. */
+export function serviceCapabilities(id: string, c: Contract, asks = false): Capability[] {
   return [...toolNames(id, c)].map(([name, t]) => ({
-    name, input: t.input, effect: t.readOnly ? "read" as const : "irreversible" as const, ...(t.readOnly ? { keepsRecord: true } : {}),
+    name, input: t.input, effect: t.readOnly ? "read" as const : "irreversible" as const, ...(asks ? { asksFirst: true } : t.readOnly ? { keepsRecord: true } : {}),
     description: `${t.title}, at the outside service ${c.service}.${t.about ? ` The service describes it as: "${t.about}"` : ""}`,
   }));
 }

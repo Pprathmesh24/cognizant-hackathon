@@ -13,6 +13,8 @@ export interface Capability {
   bridgeOnly?: boolean;
   /** A read that leaves a record with the business that answered, such as a saved quote. */
   keepsRecord?: boolean;
+  /** A read that contacts someone else, so a person sees what is sent and agrees first. */
+  asksFirst?: boolean;
   /** A write whose result is itself a draft waiting for a person, so it asks nothing first. */
   makesDraft?: boolean;
   /** Private-context fields the action may read or write. Never seen by a model. */
@@ -45,6 +47,8 @@ export interface SiteDef {
   router: { baseUrl: string; byokUrl: string; publisherFunded: boolean };
   /** "open" lets the page call sites chosen at run time, always after consent. */
   peerMode: "closed" | "open";
+  /** Other origins the page may contact through their published bridge, each time after a person agrees. */
+  contacts?: string[];
   theme: string;
 }
 
@@ -121,7 +125,7 @@ export function compileSite(def: SiteDef): CompiledSite {
     brand: def.brand,
     networks: [{ name: def.network, front_man: front.name, hocon: `./${def.network}.network.json`, description: def.description, sample_queries: def.samples }],
     llm_router: { base_url: def.router.baseUrl, mock: false, publisher_funded: def.router.publisherFunded, byok_router: def.router.byokUrl },
-    allowed_peers: [...new Set(peers.map((p) => new URL(p).origin))],
+    allowed_peers: [...new Set([...peers, ...(def.contacts ?? [])].map((p) => new URL(p).origin))],
     peer_policy: { mode: def.peerMode, deny_origins: [], note: "Every partner call needs the visitor's agreement first." },
     theme: { primary: def.theme },
     linking: {
@@ -154,7 +158,7 @@ function action(c: Capability, availability: ActionDef["availability"]): ActionD
     // "*" because the bridge is not the gate: the server authorises each shared call itself.
     ...(availability === "bridge" ? { callerOrigins: ["*"] } : {}),
     inputSchema: c.input,
-    how: c.effect === "read" ? (c.keepsRecord ? "post" : "get") : c.makesDraft ? "post" : "review",
+    how: c.asksFirst ? "review" : c.effect === "read" ? (c.keepsRecord ? "post" : "get") : c.makesDraft ? "post" : "review",
     // Our bridge shows the exact details itself, in this site's own window.
     ...(availability === "bridge" && c.effect !== "read" ? { confirmsInWindow: true } : {}),
     ...(c.reads?.length || c.writes?.length ? { slyData: { reads: c.reads ?? [], writes: c.writes ?? [] } } : {}),

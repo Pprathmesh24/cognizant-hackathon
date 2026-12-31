@@ -24,6 +24,11 @@ export async function registerActions(actions) {
           const { approval, reason } = await review(definition, args, slyData, signal);
           result = approval ? await send("act", name, { args, sly_data: slyData, request_id: requestId, approval }) : reason ? { ok: false, reason } : DECLINED;
         }
+        // Agreed to, but only this page can make the visit: the tool belongs to another agentic site.
+        if (result.visit) {
+          const visit = result.visit;
+          result = await new Promise((resolve) => { if (dispatchEvent(new CustomEvent("visit-agreed", { cancelable: true, detail: { visit, resolve } }))) resolve({ ok: false, reason: "This works only on the site's own page. Nothing was sent." }); });
+        }
         // Lets the consent card show exactly what would be attached to a partner call.
         if (result.sly_data) dispatchEvent(new CustomEvent("private-context", { detail: result.sly_data }));
         if (definition.effect !== "read") dispatchEvent(new CustomEvent("site-changed", { detail: name }));

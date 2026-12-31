@@ -2,6 +2,7 @@ import { createContext, type FormEvent, type ReactNode, useCallback, useContext,
 import { type Budgets, withBudget, Workflow } from "../../../packages/genesis/src/budget.ts";
 import { byok, getReview, runtime } from "./api.ts";
 import { Dialog } from "./parts.tsx";
+import { visit } from "./visit.ts";
 
 export interface Turn { who: "you" | "agent" | "problem"; text: string; ms?: number; path?: string[] }
 interface Consent { kind: "consent"; label: string; host: string; request: string; attached: Record<string, any>; done: (a: string) => void }
@@ -104,6 +105,12 @@ export function AgentProvider({ version, eventRef, budgets, children }: { versio
     const wanted = (e: Event) => { if (!approve.current) return; e.preventDefault(); approve.current((e as CustomEvent).detail); };
     addEventListener("approval-needed", wanted);
     return () => removeEventListener("approval-needed", wanted);
+  }, []);
+
+  useEffect(() => {
+    const go = (e: Event) => { e.preventDefault(); const { visit: v, resolve } = (e as CustomEvent).detail; void visit(v).then(resolve, () => resolve({ ok: false, reason: "That did not finish." })); };
+    addEventListener("visit-agreed", go);
+    return () => removeEventListener("visit-agreed", go);
   }, []);
 
   useEffect(() => {

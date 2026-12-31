@@ -15,7 +15,7 @@ import { authorizePage, decide, oauthMetadata, revokeGrant, tokenEndpoint } from
 import { connectVendor, replyWave } from "./platform.ts";
 import { endPass, givePass } from "./passes.ts";
 import { purge, reclaim } from "./purge.ts";
-import { approveService, checkService, connection, discoverService, draftService, removeService } from "./services.ts";
+import { approveService, checkService, connection, discoverService, draftService, removeService, siteOf, visited } from "./services.ts";
 import { enter, entryLink, readCookie, renew, signOutCookies, viewCookie, whoIs } from "./sessions.ts";
 import { viewState } from "./view.ts";
 import { compile, findSite, type Target } from "./target.ts";
@@ -129,7 +129,7 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
     // The same compiler, without and with this service: what the approval really changed.
     if ((await whoIs(request, target.w.db, target.w.site.label)).actor.role !== "couple") throw new Refusal("Only the couple can see this.");
     const c = await connection(target.w, url.searchParams.get("id"), "mcp");
-    return json({ ok: true, active: c.status === "active", before: (await target.w.compile(target.w.site, undefined, c.id)).network, after: c.blueprint ? (await target.w.compile(target.w.site, [{ id: c.id, contract: JSON.parse((c.status === "active" ? c.contract : c.offered)!), blueprint: JSON.parse(c.blueprint) }])).network : null });
+    return json({ ok: true, active: c.status === "active", before: (await target.w.compile(target.w.site, undefined, c.id)).network, after: c.blueprint ? (await target.w.compile(target.w.site, [{ id: c.id, contract: JSON.parse((c.status === "active" ? c.contract : c.offered)!), blueprint: JSON.parse(c.blueprint), site: siteOf(c) }])).network : null });
   }
   if (path.startsWith("/api/")) return json({ ok: false, reason: "Not found." }, { status: 404 });
 
@@ -256,9 +256,11 @@ async function tenantPost(request: Request, url: URL, env: Env, w: Wedding, body
     case "/api/budget/sync": return json(await budgetSync(w, actor, body));
     case "/api/helper/remove": return json(await removeHelper(w, body.label ? String(body.label) : null));
     case "/api/service/discover": return json(await discoverService(w, body));
+    case "/api/service/site": return json(await discoverService(w, body, "site"));
+    case "/api/service/visited": return json(await visited(w, body));
     case "/api/service/draft": return json(await draftService(w, body.id, null, "rules", String(body.purpose ?? ""), Array.isArray(body.tools) ? body.tools.map(String) : undefined));
-    case "/api/service/approve": return json(await approveService(w, body.id, body.hash));
-    case "/api/service/check": { const { session: _, ...r } = await checkService(w, body.id); return json(r); }
+    case "/api/service/approve": return json(await approveService(w, body.id, body.hash, body.catalog));
+    case "/api/service/check": { const { session: _, ...r } = await checkService(w, body.id, body.catalog); return json(r); }
     case "/api/service/remove": return json(await removeService(w, body.id));
     case "/api/site/activate": return json(await activateSite(w, String(body.label ?? ""), body.passed === true));
     case "/api/demo/replies": return json(await replyWave(db, Number(body.wave)));
