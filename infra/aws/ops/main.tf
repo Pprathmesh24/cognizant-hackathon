@@ -112,8 +112,8 @@ resource "aws_cloudwatch_log_group" "ops" {
   retention_in_days = local.limits.log_days
 }
 resource "aws_iam_role" "ops" {
-  count = local.on
-  name  = "${local.name}-analyse"
+  count              = local.on
+  name               = "${local.name}-analyse"
   assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "lambda.amazonaws.com" }, Condition = { StringEquals = { "aws:SourceAccount" = var.account_id } } }] })
 }
 locals {
@@ -181,11 +181,11 @@ resource "aws_iam_role_policy" "timer" {
   policy = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Action = "lambda:InvokeFunction", Resource = aws_lambda_function.ops[0].arn }] })
 }
 resource "aws_scheduler_schedule" "daily" {
-  count                        = var.enabled && var.daily_schedule ? 1 : 0
-  name                         = "${local.name}-daily"
-  state                        = "DISABLED"
-  schedule_expression          = "rate(1 day)"
-  end_date                     = "${var.cutoff}T00:00:00Z"
+  count               = var.enabled && var.daily_schedule ? 1 : 0
+  name                = "${local.name}-daily"
+  state               = "DISABLED"
+  schedule_expression = "rate(1 day)"
+  end_date            = "${var.cutoff}T00:00:00Z"
   flexible_time_window { mode = "OFF" }
   target {
     arn      = aws_lambda_function.ops[0].arn
