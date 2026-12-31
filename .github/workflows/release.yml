@@ -43,10 +43,7 @@ jobs:
           node-version: 24
       - run: node tools/release-state.mjs get "$TARGET"
       - if: inputs.action == 'deploy'
-        run: |
-          docker build -f infra/docker/Dockerfile -t vow-check .
-          mkdir -p reports && chmod 777 reports
-          docker run --rm --init --shm-size=1g --network=none -v "$PWD/reports:/app/reports" vow-check
+        run: node tools/docker-check.mjs
       - id: plan
         run: node tools/release.mjs plan "$TARGET" --for "$ACTION" --account "$ACCOUNT" --subdomain "$SUBDOMAIN" --summary
       - if: inputs.action == 'deploy'
