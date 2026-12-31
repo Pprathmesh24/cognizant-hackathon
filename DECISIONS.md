@@ -67,7 +67,7 @@
 
 Nothing here blocks local work.
 
-1. **Actual deployment.** Needs a go-ahead for a public site and a choice of `workers.dev` name. Cloudflare is ready on the Free plan. The hybrid was approved as an architecture only.
+1. **Actual deployment.** Needs Wrangler sign-in and a yes to the exact staging plan. Cloudflare is ready: Free plan, `workers.dev` name set, nothing deployed. The hybrid was approved as an architecture only.
 2. **Spending.** None is approved. Model credit (about $3–5) and a domain (about $11) are the only likely needs.
 3. **Final name.** Vow is a working name. [An AI wedding planner on the App Store](https://apps.apple.com/us/app/-/id6760184714) already uses it.
 4. **Google credentials**, to try the live Calendar, Drive and Sheets adapters.

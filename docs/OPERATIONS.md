@@ -91,7 +91,7 @@ Each row needs its own yes. Before asking, Claude shows the account, the changes
 
 | | Step | Command |
 | --- | --- | --- |
-| 1 | Choose the `workers.dev` name | The owner, in the dashboard |
+| 1 | Choose the `workers.dev` name | Done. It is in the dashboard and in `.private/`, not here, because it resembles the owner's address |
 | 2 | Staging plan | `node tools/release.mjs plan staging --account ID --subdomain NAME` |
 | 3 | Deploy staging | The same with `deploy`, `--approve CODE --live` |
 | 4 | Grade it | `node tools/hosted.mjs staging --subdomain NAME --checker --tail` |
@@ -107,7 +107,11 @@ Each row needs its own yes. Before asking, Claude shows the account, the changes
 
 After staging is up and graded. **Not walked through yet**, so button names may differ. The owner does every sign-in, approval and secret.
 
-**Before the first deployment:** `npx wrangler login` in the owner's own terminal. It opens Cloudflare and asks the owner to approve.
+**Before the first deployment,** in the owner's own terminal. It opens Cloudflare and asks for the few permissions a release needs, instead of all of them, which would include billing:
+
+`npx wrangler login --scopes account:read user:read workers_scripts:write workers_tail:read d1:write`
+
+Afterwards `npx wrangler logout` ends it.
 
 **Claude**
 
@@ -134,7 +138,7 @@ Repository: [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh
 3. Commit with a GitHub `noreply` address, then `git push`. If it is refused, fetch and merge. **Never force.**
 4. Check that `git ls-remote origin main` gives the same commit, then watch the **Check** run. Fix a failure with a new commit.
 
-**Check** runs on pull requests and on pushes to `main`, on free public runners, with no secrets and read-only access. The other two workflows start only by hand. Changing a workflow file needs GitHub's `workflow` permission: `gh auth refresh -h github.com -s workflow`, approved by the owner on GitHub's own page.
+**Check** runs on pull requests and on pushes to `main`, on free public runners, with no secrets and read-only access. The other two workflows start only by hand. Changing a workflow file needs GitHub's `workflow` permission, which the sign-in on this computer does not have. Keep such a change in its own commit, and let the owner upload it or run `gh auth refresh -h github.com -s workflow`.
 
 Raw results are not published. The last full run is attached to each Check run for 7 days. Private notes stay in `.private/`.
 
@@ -190,3 +194,5 @@ What the service calls its tools decides the suggestion, through shapes and shar
 | 31 December | **GitHub found what this computer could not.** On Linux the official checker had no browser it could use, and it refuses to turn Chrome's sandbox off |
 | 31 December | A cut tool call can still run: the runtime passes broken arguments on as a request. The budget now stops these before they reach a tool |
 | 31 December | Repeating a flaky test 24 times showed our first explanation was wrong. The fault was in the test |
+| 31 December | Wrangler asks for every permission by default, billing included. Naming five is enough for our releases |
+| 31 December | Our hosted grader listened to one Worker and never signed an MCP program in. Both would have left gaps in the real grades |

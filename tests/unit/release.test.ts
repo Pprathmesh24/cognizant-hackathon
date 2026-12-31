@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error plain JavaScript tools
 import { act, plan, releaseGate, removing } from "../../tools/release.mjs";
+// @ts-expect-error plain JavaScript tools
+import { reachable } from "../../tools/hosted.mjs";
 // @ts-expect-error plain JavaScript fixture
 import { pretendCloudflare } from "../fixtures/pretend-cloudflare.mjs";
 
@@ -56,5 +58,14 @@ describe("releases, rehearsed against a pretend Cloudflare", () => {
   it("says when a rollback of code would not be enough", () => {
     expect(removing([{ name: "a", sql: "ALTER TABLE x ADD COLUMN y TEXT; -- DROP TABLE x" }, { name: "b", sql: "DROP TABLE x" }, { name: "c", sql: "ALTER TABLE a RENAME TO b" }])).toEqual(["b", "c"]);
     expect(releaseGate("no such source")).toMatchObject({ ok: false });
+  });
+});
+
+describe("waiting for new public addresses", () => {
+  it("asks only those still silent, and gives up with their names", async () => {
+    const asked: string[] = []; let round = 0; const ask = async (u: string) => { asked.push(u); if (u.includes("b.")) round++; if (u.includes("b.") && round < 3) throw new Error("no such host"); return { ok: true }; };
+    expect(await reachable({ a: "https://a.test", b: "https://b.test" }, { wait: 0, ask } as any)).toEqual({ ok: true });
+    expect(asked.filter((u) => u.includes("a."))).toHaveLength(1); expect(asked.filter((u) => u.includes("b."))).toHaveLength(3);
+    expect(await reachable({ b: "https://b.test" }, { tries: 2, wait: 0, ask: async () => ({ ok: false }) } as any)).toEqual({ ok: false, why: "no answer yet from https://b.test" });
   });
 });

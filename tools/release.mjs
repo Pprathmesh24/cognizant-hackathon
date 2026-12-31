@@ -125,7 +125,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   if (process.argv.includes("--summary")) { appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Approve this and nothing else\n\n\`\`\`json\n${JSON.stringify(shown, null, 2)}\n\`\`\`\n`); appendFileSync(process.env.GITHUB_OUTPUT, `approval=${shown.approval}\n`); }
   if (what === "plan" || !process.argv.includes("--live")) { console.log("\nNothing was contacted or changed."); process.exit(0); }
   try {
-    const { smoke } = await import("./hosted.mjs"), r = await act(action, { env, account, subdomain, approve: opt("approve"), run: wrangler(account), smoke });
+    const { smoke, reachable } = await import("./hosted.mjs"), r = await act(action, { env, account, subdomain, approve: opt("approve"), run: wrangler(account), smoke: async (h) => { const up = await reachable(h); return up.ok ? smoke(h) : up; } });
     console.log(r); process.exit(r.ok ? 0 : 1);
   } catch (e) { console.error(e.message); process.exit(1); }
 }

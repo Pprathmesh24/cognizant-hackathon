@@ -44,10 +44,16 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `npm run budgets` | Token and call limits, and cut or wrapped drafts, in Chrome. **Scripted** | 20 to 50 s |
 | `npm run docker:check` | Builds the evaluation image and runs everything inside it. Needs Docker | about 6 min in CI |
 | `npm run publish:check` | Nothing private is staged for a commit | under 1 s |
-| `node tools/hosted.mjs local` | The grader for a deployed copy, rehearsed here | 30 s |
+| `node tools/hosted.mjs local` | The grader for a deployed copy, rehearsed here: consent and refusal between sites, a visitor's key, the caterer's own site, and an MCP program signing in and being cut off | 10 s |
 | `npm run usage` | Requests, database rows and processor time | 30 s |
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
+
+## Results, 31 December 2026, 18:56 UTC (ready for staging)
+
+`npm run verify`, source `e8748106…`. **All 18 checks passed, none blocked.** Unit is now 159. Only the tools that release and grade a hosted copy changed since the results below. Nothing was hosted, and model answers were scripted.
+
+The grader now also signs an independent MCP program in and out, refuses a contact between sites, listens to four Workers for processor time, and keeps the official checker's full reports. Its rehearsal passes 8 of 8 here. **The two parts that need public hosting, processor time and the checker without local mode, have never run.**
 
 ## Results, 31 December 2026, 17:18 UTC (token budgets, and Terraform for the first time)
 
@@ -65,16 +71,15 @@ The API, browser and checker suites run one after another on purpose. Side by si
 
 ### On GitHub
 
-**The Check run is still red, for one known reason.** Two of its three jobs pass.
+**The Check run passes since 31 December, 18:43 UTC**, on commit `c398f83`.
 
 | Run | Quick checks | Terraform, mocked | Everything, in Docker on Linux |
 | --- | --- | --- | --- |
 | [First](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53003625267), `aaa29ad` | Pass | Two files not formatted | 14 checks pass. The official checker found no browser |
-| [Second](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53007230494), `717537f` | Pass | **10 of 10** | 16 checks pass, budgets included. The official checker found the browser, but Docker's system-call filter blocked Chrome's sandbox |
+| [Second](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53007230494), `717537f` | Pass | 10 of 10 | 16 checks pass. Docker's system-call filter blocked Chrome's sandbox |
+| [Passing](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53018291742), `c398f83` | Pass | **10 of 10** | **17 of 17**, with the official checker at 12 of 12 |
 
-In that container Terraform is blocked, because it has its own job. The checker passes 12 of 12 on the owner's Mac.
-
-The fix is `npm run docker:check`, which lifts that filter and takes away network, root and capabilities instead. The workflow must call it, and GitHub refuses workflow changes from the sign-in used here. **It has not been seen working yet.**
+Terraform is listed as blocked inside that container, because it has its own job. The container has no network, root or capabilities. The system-call filter is lifted so that Chrome's own sandbox can work.
 
 ### Token and call budgets
 
