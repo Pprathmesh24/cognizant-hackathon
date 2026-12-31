@@ -12,6 +12,7 @@ Vow is a wedding platform whose agent network can grow itself. Genesis is the re
 | --- | --- |
 | Official rules and Stage 1 checks | [HACKATHON_REQUIREMENTS.md](HACKATHON_REQUIREMENTS.md) |
 | What runs now, and the target design | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| What Genesis really does, with proof and gaps | [docs/GENESIS_AUDIT.md](docs/GENESIS_AUDIT.md) |
 | What is decided and why | [DECISIONS.md](DECISIONS.md) |
 | Tests, evidence and results | [TESTING.md](TESTING.md) |
 | Budget and usage | [COST_ANALYSIS.md](COST_ANALYSIS.md) |
@@ -21,7 +22,7 @@ Run with `npm run dev`. Check everything with `npm run verify` (stop `dev` first
 
 ## Ask the owner before
 
-Spending money, deploying publicly, submitting, upgrading or connecting accounts, sending mail, using real people's data, or starting work outside the brief. Work inside the brief needs no further approval. For phases 4.5–4.9 that means building and testing locally: applying Terraform, starting the release or AWS workflow, or creating anything in a cloud account always needs a fresh yes, with scope, exposure, cost and rollback shown first.
+Spending money, deploying publicly, submitting, upgrading or connecting accounts, sending mail, using real people's data, or starting work outside the brief. Work inside the brief needs no further approval. For phases 4.5–4.14 that means building and testing locally: applying Terraform, starting the release or AWS workflow, or creating anything in a cloud account always needs a fresh yes, with scope, exposure, cost and rollback shown first.
 
 Publishing tested commits to [the repository](https://github.com/Pprathmesh24/vow-cognizant-hackathon) and its free checks is agreed. Follow [these steps](docs/OPERATIONS.md#publishing-to-github). Local models need a yes, because they slow the owner's computer.
 
@@ -36,6 +37,8 @@ Publishing tested commits to [the repository](https://github.com/Pprathmesh24/vo
 - Import wedding code into `packages/genesis`, or anything of ours into `partners/juniper`
 - Claim a result that was not observed; label all demo data, and scripted answers as scripted
 - Make a wedding action wait for AWS or any telemetry, or send there anything but allowlisted counters
+- Pay for a guest with a couple's own key, or move from a spent allowance to other money
+- Contact an outside site without a person agreeing, or call a site a partner because it answers
 - Tune anything to the six Qwen conversations, or to the held-out evaluation cases
 - Give an agent a tool that approves, or share private data because of a caller's address or claimed role
 

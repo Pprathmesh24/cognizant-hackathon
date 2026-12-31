@@ -23,7 +23,7 @@ export function WeddingPage({ state, reload }: Props) {
       <main className="page">
         {state.role === "guest" && <><Reply state={state} reload={reload} />{(state.me?.trip || state.me?.room) && <MyTrip state={state} reload={reload} />}{state.services.map((s: any) => <ServiceLink key={s.label} s={s} />)}</>}
         <section id="story" className="story">{state.story.map((s: string, i: number) => <p key={i} className={i === 0 ? "first" : ""}>{s}</p>)}</section>
-        <section id="day" className="day"><h2>The day</h2><ol>{state.schedule.map((s: any) => <li key={s.at}><time>{s.at}</time><div><strong>{s.what}</strong><span>{s.where}</span></div></li>)}</ol></section>
+        <section id="day" className="day"><h2>The day</h2><ol>{state.schedule.map((s: any) => <li key={s.at}><time>{s.at}</time><div><strong>{s.what}</strong><span>{s.where}</span></div></li>)}</ol>{(state.address || state.dressCode) && <p>{state.address && <>{state.venue}, {state.address}. </>}{state.dressCode && <>Dress code: {state.dressCode}.</>}</p>}</section>
         {state.role === "couple" && <Planner state={state} reload={reload} />}
         {state.role === "delegate" && <Delegate state={state} reload={reload} />}
         {state.role === "vendor" && <VendorView state={state} />}

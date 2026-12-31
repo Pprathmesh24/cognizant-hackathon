@@ -1,16 +1,17 @@
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { type Budgets, withBudget, Workflow } from "../../../packages/genesis/src/budget.ts";
+import { understand } from "../../../packages/vow/src/answers.ts";
 import { byok, getReview, runtime } from "./api.ts";
 import { Dialog } from "./parts.tsx";
 import { visit } from "./visit.ts";
 
-export interface Turn { who: "you" | "agent" | "problem"; text: string; ms?: number; path?: string[] }
+export interface Turn { who: "you" | "agent" | "problem"; text: string; ms?: number; path?: string[]; /** Answered from the details, with no model. */ asked?: string }
 interface Consent { kind: "consent"; label: string; host: string; request: string; attached: Record<string, any>; done: (a: string) => void }
 /** One write waiting for a person. `sly` is what the agents would send with it; the server picks out what the action may read. */
 interface Confirm { kind: "confirm"; action: string; args: any; final: boolean; shown: { ok: true; title: string; lines: string[]; approval: string } | { ok: false; reason: string }; done: (a: Answer) => void }
 type Answer = { approval?: string; reason?: string };
 interface Window_ { kind: "window"; label: string; host: string; url: string; opened: (w: Window) => void; stop: () => void }
-interface Agent { turns: Turn[]; busy: boolean; open: boolean; setOpen: (o: boolean) => void; send: (text: string) => Promise<void>; model: string; events: any[]; spent: ReturnType<Workflow["report"]> | null; ready: boolean; restart: () => void }
+interface Agent { turns: Turn[]; busy: boolean; open: boolean; setOpen: (o: boolean) => void; send: (text: string, model?: boolean) => Promise<void>; model: string; events: any[]; spent: ReturnType<Workflow["report"]> | null; ready: boolean; restart: () => void }
 
 const Ctx = createContext<Agent>(null as never);
 export const useAgent = () => useContext(Ctx);
@@ -23,7 +24,7 @@ function draftDue(messages: any[]): string | null {
   const brief = v?.result && typeof v.result === "object" ? v.result : v; return brief?.ok && brief[rule[0]] ? rule[1] : null;
 }
 
-export function AgentProvider({ version, eventRef, budgets, children }: { version: string; eventRef: string; budgets: Budgets; children: ReactNode }) {
+export function AgentProvider({ version, eventRef, budgets, details, children }: { version: string; eventRef: string; budgets: Budgets; /** This site keeps a wedding's details, so everyday questions need no model. */ details?: boolean; children: ReactNode }) {
   const engine = useRef<any>(null);
   const attached = useRef<Record<string, any>>({});
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -119,9 +120,21 @@ export function AgentProvider({ version, eventRef, budgets, children }: { versio
     return () => removeEventListener("private-context", note);
   }, []);
 
-  const send = useCallback(async (text: string) => {
+  const said = useRef(0);
+  const send = useCallback(async (text: string, model = false) => {
     setOpen(true); setBusy(true); attached.current = {}; answered.current.clear(); const budget = (flow.current = new Workflow(budgets));
     setTurns((t) => [...t, { who: "you", text }]);
+    if (details && !model) {
+      const known = understand(text, !said.current++);
+      // The page sends which facts it wants, never the question. Details come from the server, so an old page cannot give an old answer.
+      const asked = fetch(`/api/answer?about=${known ? known.topics.join(",") : "none"}${known?.moment ? `&moment=${known.moment}` : ""}`).then((r) => r.json() as Promise<any>).catch(() => null);
+      const found = known ? await asked : null;
+      if (found?.ok) {
+        // A later question can build on this one.
+        engine.current?.history.push({ role: "user", content: text }, { role: "assistant", content: found.text });
+        setTurns((t) => [...t, { who: "agent", text: found.text, asked: text }]); setBusy(false); return;
+      }
+    }
     // The page may start loading a newer network while an older one is still arriving. A question must meet the newest.
     for (let seen: unknown = null; seen !== loading.current; ) { seen = loading.current; await loading.current; await new Promise((r) => setTimeout(r)); }
     const e = engine.current;
@@ -138,7 +151,7 @@ export function AgentProvider({ version, eventRef, budgets, children }: { versio
     setEvents(e.trace.events.slice(from));
     setBusy(false);
     dispatchEvent(new CustomEvent("turn-finished"));
-  }, [eventRef, JSON.stringify(budgets)]);
+  }, [eventRef, details, JSON.stringify(budgets)]);
 
   return (
     <Ctx.Provider value={{ turns, busy, open, setOpen, send, model, events, spent, ready: !!model, restart: () => setSetup((n) => n + 1) }}>
@@ -217,7 +230,7 @@ export function Assistant({ name, samples }: { name: string; samples: string[] }
       <p className="model-note">{a.model === "scripted-fixture" ? "Replies here come from a scripted test fixture, not an AI model." : a.model ? `Model: ${a.model}` : "Starting…"}</p>
       <div className="turns" role="log">
         {a.turns.length === 0 && <div className="samples">{samples.map((s) => <button key={s} onClick={() => void a.send(s)}>{s}</button>)}</div>}
-        {a.turns.map((t, i) => <div key={i} className={`turn ${t.who}`}><p>{t.text}</p>{t.path && t.path.length > 0 && <small>{t.path.map((p) => p.replaceAll("_", " ")).join(", ")} in {(t.ms! / 1000).toFixed(1)} s</small>}</div>)}
+        {a.turns.map((t, i) => <div key={i} className={`turn ${t.who}`}><p>{t.text}</p>{t.path && t.path.length > 0 && <small>{t.path.map((p) => p.replaceAll("_", " ")).join(", ")} in {(t.ms! / 1000).toFixed(1)} s</small>}{t.asked && <small>From the wedding details. No model was used. {i === a.turns.length - 1 && !a.busy && <button className="link" onClick={() => void a.send(t.asked!, true)}>Ask the assistant instead</button>}</small>}</div>)}
         {a.busy && <div className="turn agent"><p className="working">Working on it</p></div>}
         <div ref={end} />
       </div>

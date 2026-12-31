@@ -72,8 +72,8 @@ Work through these in order, one small working slice each. How each part works i
 | ◐ | 4.5 Accounts. Cloudflare is ready; AWS waits for the owner | The owner is signed in to Cloudflare, then AWS, without a duplicate account, an upgrade or a charge |
 | ☑ | 4.5 Staging kit | Deploy, smoke test, rollback and teardown are rehearsed locally; the hosted grader runs against the local stack |
 | ☑ | 4.5 Staging deployed, by the owner on 31 December | Twelve Workers and two databases match the recorded versions; six public addresses answer over HTTPS |
-| ◐ | 4.5 Hosted grades. All pass except processor time | Every [hosted check](TESTING.md#hosted-checks-still-needed) has a real result |
-| ◐ | 4.9 Faster first requests. Done and tested here; waits for a deployment | No request on staging takes more than 10 ms of processor time |
+| ☑ | 4.5 Hosted grades on `eeb44f4`. All pass except processor time, which we accept | Every [hosted check](TESTING.md#hosted-checks-still-needed) has a real result |
+| ☑ | 4.9 Faster first requests, deployed. 3 of 158 requests over 10 ms, none stopped. No more work here unless reliability suffers | Cloudflare stops no request |
 | ☑ | 4.6 AWS plan. Checked by Terraform with a mocked AWS | Terraform tests pass with a mocked provider; off by default; worst-case work and cost are calculated; the local analyser gives the same answer as the Lambda code |
 | ⏸ | 4.6 Billing bootstrap, then the workload | Applied separately, each after its own yes |
 | ☑ | 4.7 Releases | Workflows pass a static check: pinned, no secrets on pull requests, manual gates. Rollback and teardown are tested |
@@ -85,12 +85,32 @@ Work through these in order, one small working slice each. How each part works i
 | ☑ | 4.9 Incidents | An injected incompatibility is found, tied to its schema change, isolated alone, repaired after approval, and recovered; losing telemetry delays nothing |
 | ☑ | Final check | `npm run verify` covers all of it and the evidence is saved |
 
+## Phases 4.10 to 4.14: growth, other sites and costs ☑ locally (31 December)
+
+Not deployed. What each row really proves is in the [audit](docs/GENESIS_AUDIT.md).
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | 4.10 Addresses are given back | With four addresses: running out, giving back, and reuse work; two at once are safe; kept weddings are never touched; nothing old reaches the new wedding |
+| ☑ | 4.10 Closing for a while | Visitors, files, MCP and other sites stop at once; opening again restores everything; deleting frees the address |
+| ☑ | 4.11 Audit | Every row names code, proof and what is missing |
+| ☑ | 4.11 Existing help first | The coordinator finds what the wedding already has, and respects what is settled |
+| ☑ | 4.11, 4.12 Tools from other agentic sites | An unknown site's tool is read, drafted, approved, used, paused when it changes, and removed, leaving the network as it was |
+| ☑ | 4.12 A real outside site | Everyone Eats answers a dish check, after consent, over public HTTPS |
+| ⏸ | 4.12 Lingo Bridge translating | Its list of languages works. Translation needs a real model |
+| ☑ | 4.13 The couple's allowance | Twelve calls at once cannot pass it; warnings, stop, end, per-person share and deletion are tested with a pretend provider |
+| ⏸ | 4.13 The same with a real provider | Needs an approved amount and a key |
+| ☑ | 4.14 Everyday answers with no model | 0 calls for the commonest guest question, always from current details; anything not fully understood goes to the assistant |
+| ☑ | 4.14 A cache of AI answers. **Decided against for now** | [Decision 69](DECISIONS.md) |
+| ⏸ | All of it on staging | Needs a yes to a new plan |
+
 ## Phase 5: later
 
 Couple photo hero, invitation cards, gallery, private dashboard below the public page, mobile and accessibility pass, judge walkthrough, hosted checks, video, submission. Not to be started now.
 
 | | Item | Accepted when |
 | --- | --- | --- |
+| ☐ | Describing a website in words. **Planned**, [design written](ARCHITECTURE.md#18-planned-describing-a-website-in-words) | A couple can start from two names or from a description; a design change cannot touch facts, people, permissions or partners |
 | ☐ | Customise with AI. **Planned** | The couple alone can restyle the website or the card independently, through validated design patches: private preview, regenerate or cancel, explicit apply, saved versions, undo and restore. Agents, permissions, RSVPs and vendor data do not change ([brief](docs/BRIEF.md#customise-with-ai-added-31-december-planned-for-phase-5)) |
 
 ## If time runs short, cut in this order

@@ -63,7 +63,7 @@ export function seedGuests(): SeedGuest[] {
 
 export interface WeddingProfile {
   partnerA: string; partnerB: string; date: string; ceremonyAt: number; arriveBy: number; endsAt: number;
-  venue: string; place: string; story: string[]; schedule: Array<{ at: number; what: string; where: string }>;
+  venue: string; place: string; /** Empty until the couple fill them in. */ address: string; dressCode: string; story: string[]; schedule: Array<{ at: number; what: string; where: string }>;
   style: "dusk" | "meadow" | "ink"; travelBudget: number;
   /** Choices sent to the caterer with a quote request. */
   menuExtras: string[];
@@ -74,7 +74,7 @@ export interface WeddingProfile {
 export function defaultProfile(over: Partial<WeddingProfile> = {}): WeddingProfile {
   return {
     partnerA: "Asha", partnerB: "Tom", date: "2027-06-12", ceremonyAt: 14 * 60, arriveBy: 13 * 60 + 30, endsAt: 24 * 60,
-    venue: "Fennimore House", place: "Oxfordshire", style: "dusk", travelBudget: 650_000, menuExtras: [], menusGone: [],
+    venue: "Fennimore House", place: "Oxfordshire", address: "", dressCode: "", style: "dusk", travelBudget: 650_000, menuExtras: [], menusGone: [],
     story: [
       "We met on a delayed train, sharing the last two seats and one phone charger.",
       "Six years, two flats and a very opinionated cat later, Tom asked on the same platform.",

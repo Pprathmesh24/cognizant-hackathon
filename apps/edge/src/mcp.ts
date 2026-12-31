@@ -19,7 +19,7 @@ interface Tool { scope: string; title: string; description: string; input?: obje
 const TOOLS: Record<string, Tool> = {
   get_schedule: { scope: "wedding.schedule", title: "Date, venue and schedule", description: "The couple's names, date, venue, times and the plan for the day.", run: async (w) => {
     const { profile: p } = await w.row();
-    return { couple: await w.brand(), date: p.date, venue: p.venue, place: p.place, guests_arrive_by: clock(p.arriveBy), ceremony: clock(p.ceremonyAt), ends: clock(p.endsAt), schedule: p.schedule.map((s) => ({ at: clock(s.at), what: s.what, where: s.where })), website: await w.origin() };
+    return { couple: await w.brand(), date: p.date, venue: p.venue, place: p.place, ...(p.address ? { address: p.address } : {}), ...(p.dressCode ? { dress_code: p.dressCode } : {}), guests_arrive_by: clock(p.arriveBy), ceremony: clock(p.ceremonyAt), ends: clock(p.endsAt), schedule: p.schedule.map((s) => ({ at: clock(s.at), what: s.what, where: s.where })), website: await w.origin() };
   } },
   get_meal_totals: { scope: "wedding.meals", title: "Confirmed meal totals", description: "How many meals are confirmed, by dish, with dietary needs as counts. Never who needs what.", run: async (w) => {
     const m = await w.meals();

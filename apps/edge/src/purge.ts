@@ -2,7 +2,7 @@ import { type Env, originOf } from "./env.ts";
 
 export const KEEP_DAYS = 21;
 /** Every table that holds a wedding's data. A unit test compares this with the schema. */
-export const TENANT_TABLES = ["guests", "sessions", "entry_links", "account_links", "suggestions", "proposals", "vendors", "grants", "used_proofs", "partner_answers", "budget_lines", "events", "facts", "changes", "preferences", "members", "vendor_changes", "passes", "pickup_log", "tasting", "connections", "oauth_secrets", "oauth_grants", "weddings", "sites"];
+export const TENANT_TABLES = ["guests", "sessions", "entry_links", "account_links", "suggestions", "proposals", "vendors", "grants", "used_proofs", "partner_answers", "budget_lines", "events", "facts", "changes", "preferences", "members", "vendor_changes", "passes", "ai_holds", "ai_use", "ai_allowances", "pickup_log", "tasting", "connections", "oauth_secrets", "oauth_grants", "weddings", "sites"];
 
 /** Statements that remove whole weddings: their own rows, saved answers to requests, and what our four demo businesses hold for them. */
 export function wipeTenants(env: Env, which: string, ...params: string[]): D1PreparedStatement[] {
@@ -16,6 +16,8 @@ export function wipeTenants(env: Env, which: string, ...params: string[]): D1Pre
     db.prepare(`DELETE FROM feeds WHERE scope IN (SELECT id FROM tenants WHERE ${which})`).bind(...params),
     db.prepare(`DELETE FROM action_log WHERE EXISTS (SELECT 1 FROM sites s WHERE s.tenant_id IN (SELECT id FROM tenants WHERE ${which}) AND action_log.scope LIKE 'partner:%' AND substr(action_log.scope, -length(? || s.label || ?)) = ? || s.label || ?)`).bind(...params, before, after, before, after),
     db.prepare(`DELETE FROM action_log WHERE EXISTS (SELECT 1 FROM tenants t WHERE t.${which} AND substr(action_log.scope, 1, length(t.id) + 3) = 't:' || t.id || ':')`).bind(...params),
+    // A paid call still running may have been charged. It stays counted after the wedding is gone.
+    db.prepare(`UPDATE ai_total SET (spent, held) = (SELECT ai_total.spent + COALESCE(SUM(amount), 0), ai_total.held - COALESCE(SUM(amount), 0) FROM ai_holds WHERE tenant_id IN (SELECT id FROM tenants WHERE ${which}))`).bind(...params),
     ...TENANT_TABLES.map((t) => db.prepare(`DELETE FROM ${t} WHERE tenant_id IN (SELECT id FROM tenants WHERE ${which})`).bind(...params)),
     db.prepare(`DELETE FROM tenants WHERE ${which}`).bind(...params),
   ];

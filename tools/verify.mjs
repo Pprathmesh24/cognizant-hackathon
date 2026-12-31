@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { digest } from "./evidence.mjs";
 import { startStack } from "./stack.mjs";
 
-const root = new URL("../", import.meta.url).pathname, results = [], blocked = [], CHECKS = 20, began = digest();
+const root = new URL("../", import.meta.url).pathname, results = [], blocked = [], CHECKS = 21, began = digest();
 mkdirSync(`${root}reports`, { recursive: true });
 const run = (name, command, args, counts) => new Promise((done) => {
   const from = Date.now(), child = spawn(command, args, { cwd: root, env: { ...process.env, NO_COLOR: "1", PATH: `${root}node_modules/.bin:${process.env.PATH}` } });
@@ -44,6 +44,7 @@ if (first.at(-1)) {
   } finally { stop(); await new Promise((r) => setTimeout(r, 1500)); }
   // These start their own copies, so each begins from empty databases.
   await run("addresses", "npm", ["run", "-s", "test:addresses"], tests); await new Promise((r) => setTimeout(r, 1500));
+  await run("allowance", "npm", ["run", "-s", "test:allowance"], tests); await new Promise((r) => setTimeout(r, 1500));
   await run("restart", "node", ["tools/restart-check.mjs"], lines); await new Promise((r) => setTimeout(r, 1500));
   await run("flows-scripted", "node", ["tools/flows.mjs"], (o) => ({ passed: (o.match(/^ok /gm) ?? []).length, failed: (o.match(/^no /gm) ?? []).length, skipped: 0 })); await new Promise((r) => setTimeout(r, 1500));
   await run("usage", "node", ["tools/usage.mjs"]); await new Promise((r) => setTimeout(r, 1500));

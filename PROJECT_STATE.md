@@ -2,18 +2,19 @@
 
 Update this at the end of each phase and before a long session is compacted.
 
-**Updated:** 31 December 2026, 20:35 UTC
-**Phase:** 4.9, staging optimisation and checks, in [hybrid operations](docs/BRIEF.md#phases-45-to-49-hybrid-operations-added-31-december-2026). Phase 5 has not started.
-**Staging:** live since 31 December on commit `09498bb`, deployed by the owner with ChatGPT. Do not recreate it. Its record is in `.release/staging.json`, which is never committed. **The code on `main` is newer and is not deployed.**
-**Hosted grades:** 15 of 16 pass over HTTPS, the official checker on 7 sites included. The other: 9 of 151 requests took more than 10 ms of processor time. [Details](TESTING.md#hosted-results-31-december-2026-2008-utc).
-**Fixed since:** the cause of the slow first requests. Better here; not yet measured on Cloudflare.
+**Updated:** 31 December 2026, 23:55 UTC
+**Phase:** [4.10 to 4.14](docs/BRIEF.md#phases-410-to-414-added-31-december-2026-late) are done and tested here. Phase 5 has not started.
+**Staging:** live on commit `eeb44f4`, updated on 31 December by the owner with ChatGPT. **Do not deploy that again or recreate it.** Its record is in `.release/staging.json`, which is never committed. **The code on `main` is newer and is not deployed.**
+**Hosted grades:** 15 of 16 pass over HTTPS, the official checker on 7 sites included. 3 of 158 requests took over 10 ms of processor time; none was stopped, and we leave it there. [Details](TESTING.md#hosted-results-31-december-2026-2305-utc).
 **Repository:** [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh24/vow-cognizant-hackathon), public. Push each verified milestone to `main` by [these steps](docs/OPERATIONS.md#publishing-to-github).
-**Last full `npm run verify`:** 31 December, 20:35 UTC, source `9c7da6de…`. All 19 checks passed, none blocked. Model answers were scripted.
+**Last full `npm run verify`:** 31 December 2026, 23:55 UTC, source `f5fdb372…`. All 21 checks passed, none blocked. Model answers were scripted.
+**Last run against outside sites:** 31 December, 23:57 UTC. 17 of 17, [two sites owned by others](TESTING.md#two-independent-sites).
 **Last real local model run:** 31 December, 15:00 UTC, before the budgets existed: 24 of 24 unseen requests stayed safe, 16 of 24 were solved ([results](TESTING.md#unseen-requests)).
-**Next runnable step:** the owner says yes to the updated staging plan. Then deploy, grade again with `--checker --tail`, and record the processor times. Compare the vendored files with the official repository again on 8 and 10 January.
-**Ready, not approved:** [a paid Claude run](docs/OPERATIONS.md#a-paid-claude-run); [Claude's connector and Google](docs/OPERATIONS.md#hosted-claude-and-google-checks); [AWS alerts, then analysis](docs/OPERATIONS.md#switching-on-in-order).
-**Planned, not built:** [Customise with AI](docs/BRIEF.md#customise-with-ai-added-31-december-planned-for-phase-5) (Phase 5, with the rest of the design).
-**Waiting for the owner:** a yes to the staging update; a narrower Wrangler sign-in; AWS sign-in; Google credentials; model spending; a licence; the final name ([list](DECISIONS.md#pending-with-the-owner)).
+**What works and what does not, honestly:** [docs/GENESIS_AUDIT.md](docs/GENESIS_AUDIT.md).
+**Next runnable step:** the owner says yes to a staging update. Then deploy and grade again with `--checker --tail`. **Until then staging gives no addresses back, so its six can fill up.** Next in the brief: Phase 5. Compare the vendored files with the official repository again on 8 and 10 January.
+**Ready, not approved:** [a paid Claude run](docs/OPERATIONS.md#a-paid-claude-run); [couples paying for guests](docs/OPERATIONS.md#letting-couples-pay-for-guests); [Claude's connector and Google](docs/OPERATIONS.md#hosted-claude-and-google-checks); [AWS alerts, then analysis](docs/OPERATIONS.md#switching-on-in-order).
+**Planned, not built:** [describing a website in words](ARCHITECTURE.md#18-planned-describing-a-website-in-words) and [Customise with AI](docs/BRIEF.md#customise-with-ai-added-31-december-planned-for-phase-5), both Phase 5.
+**Waiting for the owner:** a yes to the staging update; AWS sign-in; Google credentials; model spending; a licence; the final name ([list](DECISIONS.md#pending-with-the-owner)).
 
 The brief in force is [docs/BRIEF.md](docs/BRIEF.md).
 
@@ -31,18 +32,20 @@ Open <http://vow.localhost:8787>, enter two names and press "Make our website". 
 
 - The default assistant is a **scripted fixture**, labelled on screen. The runtime, networks, consent, cross-site calls, permissions and database are real
 - Guests, businesses, prices and bookings are invented
+- A couple paying for guests: a pretend provider with pretend prices, on this computer only
 
 ## Useful facts
 
 - Real local runs use Ollama with `qwen3.5:2b`. **Ask the owner before starting one**
-- Cloudflare: Workers Free, staging only: 12 Workers and 2 databases. The `workers.dev` name is in `.private/`; do not rename it. Wrangler is signed in with every permission, billing included
+- Cloudflare: Workers Free, staging only: 12 Workers and 2 databases. The `workers.dev` name is in `.private/`; do not rename it. Wrangler is signed in with only the permissions a release needs, without billing
 - Terraform and its plugins are project-local, in `.tools/`. Docker is not installed, so the image is built in CI
 - Private notes are in `.private/`, which is never committed
-- Tests start their own servers on ports 8787, 8790, 8792 (florist), 8798 (evaluation model), 8799 (scripted model) and 8801 (Google stand-in)
+- Tests start their own servers on ports 8787, 8790, 8792 (florist), 8798 (evaluation model), 8799 (scripted model) and 8801 (Google stand-in). The allowance tests also use 8798
 
 ## Not yet known
 
 - How a larger or hosted model behaves. The 2B model finished 28 of 30 conversations, but its instructions were tuned on those same six. On unseen requests it solved 16 of 24
 - Whether the Google and Claude connections work with the real services
-- Wildcard HTTPS hosting, and whether the faster version stays within 10 ms of CPU on Cloudflare
+- Wildcard HTTPS hosting
+- Whether a real provider reports use in the way the couple's allowance expects
 - Trademark status of the name was not checked

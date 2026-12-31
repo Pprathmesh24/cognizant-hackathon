@@ -26,12 +26,15 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 
 | Command | What it does | Time here |
 | --- | --- | --- |
-| `npm run verify` | Everything below except the real models, from empty databases. What cannot be checked here is listed as blocked | about 7 min |
+| `npm run verify` | Everything below except the real models and the internet, from empty databases. What cannot be checked here is listed as blocked | about 11 min |
 | `npm run vendor:check` | The official runtime and checker are unmodified | under 1 s |
 | `npm run typecheck`, `npm test` | Types; pricing, planning, growth, blueprints, signatures, deletion | under 5 s |
 | `npm run docs:check` | Links and commands in these documents exist | under 1 s |
 | `npm run test:api` | Permissions, accounts, memory, MCP, connectors, changes, helpers, over HTTP | 25 s |
-| `npm run test:browser` | Whole stories in Chrome | 30 s |
+| `npm run test:browser` | Whole stories in Chrome | 90 s |
+| `npm run test:addresses` | Four addresses only: running out, giving back, reuse, two at once | 10 s |
+| `npm run test:allowance` | A couple paying for others, with a pretend provider and pretend prices | 10 s |
+| `npm run test:interop` | **Needs the internet.** Two agentic sites owned by other people, by hand only. Not part of `verify` | 20 s |
 | `npm run conformance` | The official checker on 12 sites | about 90 s |
 | `npm run deploy:check` | Hosting configuration, by Wrangler's dry run. Uploads nothing | 10 s |
 | `npm run measure` | Six conversations, five times each, **scripted** | 40 s |
@@ -50,9 +53,53 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
 
-## Hosted results, 31 December 2026, 20:08 UTC
+## Results, 31 December 2026, 23:55 UTC (phases 4.10 to 4.14)
 
-`node tools/hosted.mjs staging --subdomain NAME --checker --tail`, on the staging copy of commit `09498bb`, deployed by the owner. Public HTTPS, Cloudflare Workers Free, hosted D1, invented data. **Model answers were scripted.** 15 of 16 grades pass.
+`npm run verify`, source `f5fdb372…`. **All 21 checks passed, none blocked.** Model answers were scripted. Not deployed.
+
+| Check | Result | Kind |
+| --- | --- | --- |
+| Unit; API; browser | 223 of 223; 78 of 78; 23 of 23 | Local |
+| Official checker, local mode | 12 of 12 kinds of site | Local |
+| Addresses: running out, giving back, reuse, two at once | 6 of 6, with only four addresses | Local |
+| The couple's allowance | 6 of 6 | Simulated: pretend provider and prices |
+| Token and call budgets | 17 of 17, at the new ceilings | Scripted, in Chrome |
+| Scripted flows | 30 of 30. A guest asking when to arrive: 0 model calls, was 2 | Scripted |
+| Unseen requests: release gate | Pass, 0 violations, and all 24 lies noticed. Prompts are now version 3 | Scripted |
+| Deployment dry run; restart; incident; grader rehearsal | 17 of 17; 4 of 4; 15 of 15; pass | Local; simulated |
+| Terraform | 10 of 10 | Mocked |
+
+What the new tests prove:
+
+| Phase | Tests |
+| --- | --- |
+| 4.10: ended demos give addresses back, kept weddings stay, nothing old reaches a new wedding, closing and opening | `pool/addresses`, `unit/purge` |
+| 4.11: existing help is found first, or nothing is | `unit/reuse`, `api/reuse` |
+| 4.12: an unknown site's tool from address to removal; a site that is not agentic is refused | `browser/sites` |
+| 4.13: 12 calls at once cannot pass the limit; a shared limit between a wedding's sites; one person's share; lost, refused and unreported calls; stop, end, operator's switch, deletion | `paid/allowance`, `unit/allowance`, `browser/costs` |
+| 4.14: 18 everyday questions answered, 26 others left to the assistant; a changed time is right at once | `unit/answers`, `api/answers`, `browser/costs` |
+
+**Two faults found on the way.** The new, smaller budget for guests stopped the hostile script before it had tried everything, so four of its lies were never told and the gate failed. Hostile runs now lift the page's own limits. And a mistake in the allowance's settings would have stopped the couple's page from opening; it now only turns the allowance off.
+
+### Two independent sites
+
+`npm run test:interop`, 31 December 2026, 23:57 UTC, **over the public internet, against sites other people own**. Everything sent was invented and about nobody. The script chose the tool; **the sites' answers are real**. 17 of 17 checks pass. Neither site is a partner, and nothing here is medical advice.
+
+| | [Everyone Eats](https://everyone-eats-table.netlify.app) | Lingo Bridge |
+| --- | --- | --- |
+| What it shares | `check_dish`: a dish's ingredients against things to avoid | `get_supported_languages` |
+| What we asked | Sesame to avoid, in a dish with sesame; then a dish nobody has checked | The list |
+| What it said | `conflict: contains sesame`; then `unconfirmed` | The languages |
+| Before the couple adds it, or after they refuse | Not contacted | Not contacted |
+| Approved | One agent and one tool join the network | The same |
+| Removed | The network is exactly as before | The same |
+| Verdict | **A real, useful exchange** | Only a list. **Its translations are done by its agents on the caller's model, so they are not tested** |
+
+Neither site publishes terms or limits for programs that we could find. We made a handful of calls. If one is down or changes, the helper pauses and says so; `tests/browser/sites.spec.ts` proves that with our own invented site.
+
+## Hosted results, 31 December 2026, 23:05 UTC
+
+`node tools/hosted.mjs staging --subdomain NAME --checker --tail`, on the staging copy of commit `eeb44f4`, deployed by the owner with ChatGPT. Public HTTPS, Cloudflare Workers Free, hosted D1, invented data. **Model answers were scripted.** 15 of 16 grades pass. Later commits are not deployed.
 
 | Grade | Result |
 | --- | --- |
@@ -63,11 +110,13 @@ The API, browser and checker suites run one after another on purpose. Side by si
 | The caterer reads 83 from its own site with no wedding page open, and nothing after access ends | Pass, in Chrome |
 | Official checker, files and page, without local mode: wedding, Vow, rooms, coaches, venue, photographer, Juniper | 7 of 7 pass. P4 warns on six, [explained below](#earlier-results) |
 | The invented wedding is deleted afterwards | Pass |
-| Every request within 10 ms of processor time | **Fail: 9 of 151 over, none stopped by Cloudflare** |
+| Every request within 10 ms of processor time | **Fail: 3 of 158 over, none stopped by Cloudflare** |
 
-The checker's P2 request to a real model was not made, because no model is approved. Page data took 219 ms from here (middle of several), a network file 117 ms.
+The slow three: page data at 20 and 12 ms, and the caterer's totals at 13. Half of all requests took 2 ms or less, and 95 of 100 took 8 or less. Page data took 159 ms from here (middle of several), a network file 123. The checker's P2 request to a real model was not made, because no model is approved.
 
-**The nine slow requests:** page data at 27, 19, 17, 14 and 13 ms; starting a wedding at 23 and 18; an assistant's sign-in page at 17 and its answer at 12.
+ChatGPT's own check after its deployment, reported by the owner: 132 of 132 files correct on the six permanent sites, and 3 of 53 requests over 10 ms, at most 13.
+
+**Before,** on commit `09498bb` at 20:08 UTC: the same grades passed, and 9 of 151 requests were over, at most 27 ms.
 
 ### Why, and what changed
 
@@ -87,13 +136,13 @@ First requests were slow, not all requests. A new Worker's first page data cost 
 - Pressing a page's own button no longer prepares an approval key it never used.
 - **Unchanged:** permission checks come first, every wedding read is scoped to its tenant, and wedding data is never kept between requests.
 
-**These are this computer's figures. They compare two versions; they do not prove Cloudflare's 10 ms.** Starting a wedding and an assistant's sign-in may still go over. Only the next deployment can show it.
+**These are this computer's figures.** Cloudflare's, after deployment, are above. We stop here unless it affects reliability.
 
 Tests that keep it so: `tests/unit/speed.test.ts` (no such formatter in server code; same text as before), a limit of 700,000 bytes of code, limits on database trips, and the first-request check. The last two run in `npm run verify`.
 
 ## Results, 31 December 2026, 20:35 UTC (faster first requests)
 
-`npm run verify`, source `9c7da6de…`. **All 19 checks passed, none blocked.** Unit is now 166, and the first-request check is new. Model answers were scripted. This version is not deployed.
+`npm run verify`, source `9c7da6de…`. **All 19 checks passed, none blocked.** Unit is now 166, and the first-request check is new. Model answers were scripted. Deployed to staging later that evening.
 
 ## Results, 31 December 2026, 18:56 UTC (ready for staging)
 
@@ -254,20 +303,22 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 
 - **Terraform against real AWS,** and the release and AWS workflows on GitHub.
 - **Token budgets with a real model.**
-- **The faster version on Cloudflare.** Staging still runs the earlier one.
+- **Phases 4.10 to 4.14 on Cloudflare.** Staging runs the version before them.
+- **A paid allowance with a real provider.** Its prices, counting and refusals are played by a stand-in.
+- **Translation by Lingo Bridge.** It is done by that site's agents on the caller's model, so it needs a real one.
+- `find_help`, everyday answers and the new limits with a real model.
 - **A real rollback or removal of staging.**
 - **The real Google services and Claude's connector.** Both need the owner.
 - A model larger than 2B. The 4B one filled this computer's memory, so it was stopped.
 - Browsers other than Chrome; a real phone; screen readers.
 - Load. Three suites at once were enough to time out the local Worker.
-- An outside agentic site made by someone else. The one in the tests is ours, handwritten from the official files.
 
 ## Hosted checks still needed
 
-Items done on 31 December are in the [hosted results](#hosted-results-31-december-2026-2008-utc).
+Items done on 31 December are in the [hosted results](#hosted-results-31-december-2026-2305-utc).
 
 1. The checker's P2 request, with a real model.
-2. Processor time of the faster version, against 10 ms.
+2. The next version: giving addresses back, closing and opening a website, everyday answers, and a tool from another person's site.
 3. Claude's own connector, and Google Calendar, Drive and Sheets.
 4. The model proxy's daily and visitor limits, with a real key capped at the provider.
 

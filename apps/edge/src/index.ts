@@ -15,6 +15,8 @@ import { authorizePage, decide, oauthMetadata, revokeGrant, tokenEndpoint } from
 import { connectVendor, replyWave } from "./platform.ts";
 import { endPass, givePass } from "./passes.ts";
 import { purge, reclaim } from "./purge.ts";
+import { answerNow, setAllowance } from "./allowance.ts";
+import { budgetsFor } from "../../../packages/vow/src/tasks.ts";
 import { approveService, checkService, connection, discoverService, draftService, removeService, siteOf, visited } from "./services.ts";
 import { enter, entryLink, readCookie, renew, signOutCookies, viewCookie, whoIs } from "./sessions.ts";
 import { viewState } from "./view.ts";
@@ -63,7 +65,7 @@ export default {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, { status: 405 });
       // Every write must come from a page on this same origin. Browsers always send Origin on a POST.
       if (request.headers.get("origin") !== url.origin) return json({ ok: false, reason: "Requests must come from this site." }, { status: 403 });
-      if (url.pathname === "/llm/v1/chat/completions") return await modelProxy(request, env);
+      if (url.pathname === "/llm/v1/chat/completions") return await modelProxy(request, env, target);
       if (url.pathname === "/api/drive/upload" && target.kind === "tenant") return json(await uploadFile(target.w, (await whoIs(request, target.w.db, target.w.site.label)).actor, request));
       if (url.pathname === "/oauth/decide" && target.kind === "tenant") return await decide(request, target.w);
       return await post(request, url, env, target);
@@ -118,8 +120,9 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
   if (act) return json(await runAction(request, env, target, act[1] as Door, act[2]!, readInput(request)));
   if (path === "/api/state") {
     const { body, cookies } = await state(request, env, target);
-    return json({ ...(body as object), budgets: readBudgets(env.MODEL_BUDGETS) }, { cookies });
+    return json({ ...(body as object), budgets: budgetsFor(readBudgets(env.MODEL_BUDGETS), String((body as { role?: string }).role ?? "")) }, { cookies });
   }
+  if (path === "/api/answer" && target.kind === "tenant" && target.w.site.kind === "wedding") return json(await answerNow(target.w, (await whoIs(request, target.w.db, target.w.site.label)).actor, url.searchParams), { headers: { "cache-control": "no-store" } });
   if ((path === "/api/memory" || path === "/api/memory/export") && target.kind === "tenant") {
     const { actor } = await whoIs(request, target.w.db, target.w.site.label);
     if (actor.role !== "couple") throw new Refusal("Only the couple can see this.");
@@ -279,6 +282,7 @@ async function tenantPost(request: Request, url: URL, env: Env, w: Wedding, body
       ]);
       return json({ ok: true });
     }
+    case "/api/ai": return json(await setAllowance(w, actor, body));
     case "/api/grant": {
       const vendor = (await w.vendors()).find((v) => v.key === body.vendor_key);
       if (!vendor) throw new Refusal("Connect this business first.", 404);

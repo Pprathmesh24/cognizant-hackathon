@@ -1,6 +1,6 @@
 # Owner's build brief, 30 and 31 December 2026
 
-**This is the authoritative brief**, condensed from the owner's messages of 30 December 2026, with [phases 4.5–4.9](#phases-45-to-49-hybrid-operations-added-31-december-2026) added on 31 December. It replaces earlier scope where they differ. Official competition rules are separate, in [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md); everything here is a product choice. Status is in [ROADMAP.md](../ROADMAP.md) and [PROJECT_STATE.md](../PROJECT_STATE.md).
+**This is the authoritative brief**, condensed from the owner's messages of 30 December 2026, with [phases 4.5–4.9](#phases-45-to-49-hybrid-operations-added-31-december-2026) and [4.10–4.14](#phases-410-to-414-added-31-december-2026-late) added on 31 December. It replaces earlier scope where they differ. Official competition rules are separate, in [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md); everything here is a product choice. Status is in [ROADMAP.md](../ROADMAP.md) and [PROJECT_STATE.md](../PROJECT_STATE.md).
 
 ## Standing limits
 
@@ -134,6 +134,20 @@ A couple gets a personal, persistent wedding website with its own discoverable J
 - [ ] Never shut down account resources broadly. Keep human consent
 - [ ] Test telemetry loss, forged and repeated events, costs and the kill switch
 - [ ] Full local verify, regression and failure tests; evidence with digest, exact commands and open decisions
+
+## Phases 4.10 to 4.14 (added 31 December 2026, late)
+
+Continue from commit `eeb44f4`. No restart, no redesign. **Do not deploy it again; staging already has it.** Do not chase small processor-time gains unless reliability suffers. No local or paid models, no AWS, no deletion of live weddings.
+
+- [ ] **4.10 Lifecycle.** Give back ended demos' addresses, in small safe steps. Never touch kept or unexpired weddings. Nothing old may reach a new wedding at the same address. Tell closing, reopening and deleting apart. Keep 21 days until agreed. Write down the move to a wildcard domain
+- [ ] **4.11 Genesis audit, the highest priority.** An honest matrix with code and proof, then the most valuable missing function. Reuse agents first. Couples may decline. Ask where a new ability should live when that is a real choice. Prove growth with an unknown tool: before and after, approval, use, removal
+- [ ] **4.12 Independent sites.** Everyone Eats and the second Lingo Bridge. Consent first, invented data, their text untrusted, no special cases in Genesis. A readable manifest is not interoperability. Never imply medical safety or partnership
+- [ ] **4.13 Paying for models.** Extend the existing proxy and budgets. Own key (unchanged); couple pays for guests; platform pays (off). Budgets per wedding, role and workflow, shared with its other sites; allowlists; rates; money set aside first, then the real cost; alerts at 50, 80 and 95 percent; a hard stop and an emergency switch. No limit of ten messages for life. Check the specification first
+- [ ] **Ceilings to try, reading / reply:** simple guest question 1,000 / 150; harder 3,000 / 500; couple's quick question 4,000 / 800; planning 12,000 / 3,000; analysis 20,000 / 5,000; coordination 24,000 / 4,000 a call; agent draft 16,000 / 6,000; website change 12,000 / 4,000; website 32,000 / 16,000; complex 64,000 / 32,000. Ceilings, not targets
+- [ ] **4.14 Caching, only where it helps.** Answer plain facts with no model first. Cache AI answers only with a measured need, never across people, roles or weddings, and never private, live or booking data. No Redis or vectors
+- [ ] **Later:** [describing a website in words](../ARCHITECTURE.md#18-planned-describing-a-website-in-words). Write it down; do not build it yet
+
+Results are in [ROADMAP.md](../ROADMAP.md) and the [audit](GENESIS_AUDIT.md).
 
 ## Publication (added 31 December 2026)
 

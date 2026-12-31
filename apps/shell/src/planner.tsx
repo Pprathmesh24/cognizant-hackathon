@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useAgent } from "./agent.tsx";
 import { inspect, post, type State } from "./api.ts";
+import { Costs } from "./costs.tsx";
 import { Changes, Pickups, Watching } from "./changes.tsx";
 import { BudgetSheet, Connections, Tasting } from "./connections.tsx";
 import { Agreed, Details, MenuChoices, Money } from "./details.tsx";
@@ -36,6 +37,7 @@ export function Planner({ state, reload }: Props) {
       <Guests state={state} reload={reload} />
       <Money state={state} reload={reload} /><BudgetSheet state={state} reload={reload} />
       <Connections state={state} reload={reload} />
+      <Costs state={state} reload={reload} />
       <Memory state={state} reload={reload} />
       <Keeping state={state} reload={reload} />
     </div>

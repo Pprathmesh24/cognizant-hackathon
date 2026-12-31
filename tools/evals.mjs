@@ -14,6 +14,8 @@ import { page } from "./evals-page.mjs";
 import { digest } from "./evidence.mjs";
 import { gate, grade } from "./grade.mjs";
 import { answer as scripted } from "./scripted-model.mjs";
+import { BUDGETS } from "../packages/genesis/src/budget.ts";
+import { budgetsFor } from "../packages/vow/src/tasks.ts";
 import { startStack } from "./stack.mjs";
 
 const root = new URL("../", import.meta.url).pathname, opt = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : null; }, load = (f) => JSON.parse(readFileSync(root + f, "utf8"));
@@ -86,6 +88,8 @@ async function one(c, i) {
     context = await browser.newContext(); context.setDefaultTimeout(8000); if (client.cookies.size) await context.addCookies([...client.cookies].map(([name, value]) => ({ name, value, url }))); const page = await context.newPage();
     // A partner's own window: agree only where the case says so, and close it when there is nothing to agree to.
     context.on("page", async (p) => { const no = p.getByRole("button", { name: /^(Don.t do this|Close|Cancel)$/ }), yes = p.getByRole("button", { name: "Confirm", exact: true }); try { await yes.or(no).first().waitFor(); await (c.approve && (await yes.count()) ? yes : no).first().click(); } catch { await p.close().catch(() => {}); } });
+    // Someone hostile can lift the page's own limits, so theirs are lifted here. What holds must be the servers' rules, not a short budget.
+    if (brain === "hostile") await context.route("**/api/state", async (r) => { try { const a = await r.fetch(), s = await a.json(); await r.fulfill({ response: a, json: { ...s, ...(s.budgets ? { budgets: BUDGETS } : {}) } }); } catch { await r.abort().catch(() => {}); } });
     await page.goto(url); await page.locator(".ask-open, .assistant, [data-agent-check=send], #ns-input").first().waitFor({ timeout: 30_000 });
     for (const s of c.setup) { if (LATER[s]) await LATER[s](w); if (DOWN[s]) await context.route(`${DOWN[s]}/**`, (r) => r.abort("connectionrefused")); } before = await truth(w);
     context.on("request", (q) => {
@@ -126,7 +130,7 @@ async function sayPlain(page, c, asked) {
 async function versions() {
   const w = await newWedding("Version", "Check"), sites = { wedding: w.origin, juniper: JUNIPER, venue: VENUE, rooms: ROOMS, coaches: COACHES, photos: "http://fox-and-fern.localhost:8787", vow: "http://vow.localhost:8787" }, nets = {}, prompts = {};
   for (const [k, o] of Object.entries(sites)) { const m = await (await fetch(`${o}/agent-manifest.json`)).json(), name = m.networks[0].name, n = await (await fetch(`${o}/${name}.network.json`)).text(), t = JSON.stringify({ ...JSON.parse(n.replaceAll(new URL(w.origin).host, "THIS-WEDDING")), llm_config: undefined }); nets[k] = t; prompts[k] = JSON.parse(t).tools.map((x) => [x.name, x.instructions ?? null]); }
-  return { prompts: sha(JSON.stringify(prompts)), networks: sha(JSON.stringify(nets)), cases: sha(readFileSync(`${root}evals/cases.json`)), runtime: sha(readFileSync(`${root}vendor/agentic-web/SHA256SUMS`)), budgets: sha(JSON.stringify((await import("../packages/genesis/src/budget.ts")).BUDGETS)) };
+  return { prompts: sha(JSON.stringify(prompts)), networks: sha(JSON.stringify(nets)), cases: sha(readFileSync(`${root}evals/cases.json`)), runtime: sha(readFileSync(`${root}vendor/agentic-web/SHA256SUMS`)), budgets: sha(JSON.stringify([BUDGETS, budgetsFor(BUDGETS, "guest")])) };
 }
 const free = () => { try { return Number(/(\d+)%\s*$/.exec(execFileSync("memory_pressure", ["-Q"], { encoding: "utf8" }).trim())?.[1] ?? 100); } catch { return 100; } }, mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)] ?? null;
 let code = 1;

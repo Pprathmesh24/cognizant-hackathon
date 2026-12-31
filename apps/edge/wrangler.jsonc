@@ -16,6 +16,8 @@
     "MODEL_VISITOR_LIMIT": "400",
     "MODEL_DAILY_TOKENS": "20000000",
     "MODEL_BUDGETS": "",
+    // Practice only: the scripted fixture with pretend prices. Hosted copies have this empty, which is off.
+    "SPONSORED_AI": "{\"practice\":true,\"provider\":\"http://127.0.0.1:8799/v1\",\"models\":{\"couple\":\"scripted-fixture\",\"delegate\":\"scripted-fixture\",\"guest\":\"scripted-fixture\"},\"prices\":{\"scripted-fixture\":{\"in\":1,\"out\":5}},\"wedding_usd\":5,\"total_usd\":20}",
     "BYOK_ROUTER": "https://openrouter.ai/api/v1"
   }
 }

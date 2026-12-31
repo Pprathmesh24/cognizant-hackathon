@@ -1,3 +1,4 @@
+import { allowanceView } from "./allowance.ts";
 import type { Blueprint } from "../../../packages/genesis/src/index.ts";
 import { dietTotals } from "../../../packages/vow/src/logistics.ts";
 import { describePhotos } from "../../../packages/vow/src/photography.ts";
@@ -23,7 +24,7 @@ function couplesPage(w: Wedding, actor: Actor) {
     w.db.all<any>("SELECT a.name, m.role FROM members m JOIN accounts a ON a.id = m.account_id WHERE m.tenant_id = ?1 ORDER BY m.joined_at"),
     w.db.all<any>("SELECT id, client_name, client_id, scopes, role, subject, created_at, expires_at, revoked_at, last_used_at FROM oauth_grants WHERE tenant_id = ?1 ORDER BY created_at DESC LIMIT 20"),
     w.db.all<any>("SELECT trip, status, late, who, at FROM pickup_log WHERE tenant_id = ?1"),
-    wedding ? googleView(w, actor) : null, tastingRow(w), wedding ? servicesView(w) : [], openChanges(w), watching(w), passesView(w),
+    wedding ? googleView(w, actor) : null, tastingRow(w), wedding ? servicesView(w) : [], openChanges(w), watching(w), passesView(w), allowanceView(w, actor),
   ]);
 }
 
@@ -39,7 +40,7 @@ export async function viewState(w: Wedding, actor: Actor, operator: boolean) {
   const service = w.site.kind === "service" ? (JSON.parse(w.site.blueprint!) as Blueprint) : null;
   const base = {
     kind: w.site.kind, label: w.site.label, network: w.networkName(), role: actor.role, subject: actor.subject, operator, kept: !!actor.kept, status: w.site.status, paused: !!w.site.paused_at,
-    couple: { a: p.partnerA, b: p.partnerB }, date: p.date, venue: p.venue, place: p.place, style: p.style, story: p.story, arriveBy: clock(p.arriveBy), ceremony: clock(p.ceremonyAt), endsAt: clock(p.endsAt),
+    couple: { a: p.partnerA, b: p.partnerB }, date: p.date, venue: p.venue, place: p.place, address: p.address, dressCode: p.dressCode, style: p.style, story: p.story, arriveBy: clock(p.arriveBy), ceremony: clock(p.ceremonyAt), endsAt: clock(p.endsAt),
     schedule: p.schedule.map((s) => ({ ...s, at: clock(s.at) })), weddingUrl: await w.origin(), eventRef: await w.origin(),
     service: service && { title: service.title, purpose: service.purpose, responsibilities: service.responsibilities },
   };
@@ -84,7 +85,7 @@ export async function viewState(w: Wedding, actor: Actor, operator: boolean) {
     return { ...base, services, handling: mine.map((m) => m.key), logistics: mine.length ? logistics : null };
   }
 
-  const [vendors, grants, budget, guests, events, meals, proposal, partners, assistants, pickupLog, google, tasting, outside, changes, watched, passes] = more!;
+  const [vendors, grants, budget, guests, events, meals, proposal, partners, assistants, pickupLog, google, tasting, outside, changes, watched, passes, ai] = more!;
   const waiting = proposal && { id: proposal.id, hash: proposal.hash, author: proposal.author, corrections: JSON.parse(proposal.corrections), blueprint: JSON.parse(proposal.blueprint) as Blueprint };
   const caterer = vendors.find((v) => v.key === "caterer"), codeFor = caterer && (await clientCode(w.env, w.db.tenant, caterer));
   return {
@@ -93,7 +94,7 @@ export async function viewState(w: Wedding, actor: Actor, operator: boolean) {
     internal: row.internal && { title: row.internal.title, agents: row.internal.agents.map((a) => a.name), hash: row.internal_hash, blueprint: row.internal },
     vendors: vendors.map((v) => ({ key: v.key, name: v.name, purpose: v.purpose, siteUrl: v.site_url, peerUrl: v.peer_url, contact: v.contact, canProve: !!v.public_key, ...(v.key === "caterer" ? { clientCode: codeFor } : {}) })),
     grants: grants.map((g) => ({ id: g.id, vendor: g.vendor_key, scopes: JSON.parse(g.scopes), expiresAt: g.expires_at, revokedAt: g.revoked_at, lastUsedAt: g.last_used_at })),
-    google, tasting, outside, assistants: assistants.map((g) => ({ id: g.id, name: g.client_name, from: new URL(g.client_id).host, by: g.subject, scopes: (JSON.parse(g.scopes) as string[]).map((s) => SCOPES[s]?.text ?? s), expiresAt: g.expires_at, revokedAt: g.revoked_at, lastUsedAt: g.last_used_at })), mcpUrl: `${await w.origin()}/mcp`,
+    ai, google, tasting, outside, assistants: assistants.map((g) => ({ id: g.id, name: g.client_name, from: new URL(g.client_id).host, by: g.subject, scopes: (JSON.parse(g.scopes) as string[]).map((s) => SCOPES[s]?.text ?? s), expiresAt: g.expires_at, revokedAt: g.revoked_at, lastUsedAt: g.last_used_at })), mcpUrl: `${await w.origin()}/mcp`,
     meals, changes, watching: watched, passes, pickupLog, menusGone: p.menusGone, byDiet: dietTotals(await w.guests()), conflicts: await w.conflicts(),
     details: Object.fromEntries((await w.details()).map((d) => [d.key, { value: d.value, version: d.version }])),
     agreed: (["venue", "photography"] as const).map((k) => { const x = answers[k]; return { kind: k, answer: x && { id: x.id, status: x.status, code: x.code, total: money(x.total), lines: Object.entries(k === "venue" ? describeVenue(x.quote as any) : describePhotos(x.quote as any)).filter(([f]) => f !== "total").map(([f, v]) => `${f.replaceAll("_", " ")}: ${Array.isArray(v) ? v.join("; ") : v}`) } }; }),

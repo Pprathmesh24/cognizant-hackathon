@@ -30,8 +30,8 @@ check(configs.reduce((n, c) => n + c.triggers.crons.length, 0) <= 5, `${configs.
 check(!live.names.some((n) => staging.names.includes(n)) && !Object.values(live.databases).some((d) => Object.values(staging.databases).includes(d)), "staging and production share no Worker and no database");
 const text = JSON.stringify(configs);
 check(!/localhost|127\.0\.0\.1|"http:/.test(text), "no local or unencrypted address in the hosted configuration");
-check(!/PARTNER_KEYS|SITE_SECRET|SIGNING_KEY|MODEL_KEY/.test(text), "no secret in the configuration");
+check(!/PARTNER_KEYS|SPONSOR_KEY|SITE_SECRET|SIGNING_KEY|MODEL_KEY/.test(text), "no secret in the configuration");
 check(!/USAGE_LOG|GOOGLE_STANDIN/.test(text), "no measuring or stand-in setting in the hosted configuration");
-check(configs.every((c) => !(c.vars.MODEL_UPSTREAM || c.vars.MODEL_BASE)), "no paid default model switched on");
+check(configs.every((c) => !(c.vars.MODEL_UPSTREAM || c.vars.MODEL_BASE || c.vars.SPONSORED_AI)), "no paid model switched on, for us or for a couple's guests");
 console.log("Still needed before a real deployment, by the owner: approval, an account, real database ids, and secrets. Nothing was uploaded.");
 process.exit(results.every((r) => r.ok) ? 0 : 1);

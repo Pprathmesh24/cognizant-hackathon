@@ -2,7 +2,7 @@
 
 **Part A is what runs now**, locally, against local stand-ins where an outside service is needed. **Part B is what is not built or not proven yet.** When something in Part B works, move it to Part A. Reasons are in [DECISIONS.md](DECISIONS.md), evidence in [TESTING.md](TESTING.md).
 
-# Part A: what runs now (30 December 2026)
+# Part A: what runs now (31 December 2026)
 
 ## 1. The idea in one paragraph
 
@@ -36,6 +36,7 @@ flowchart TB
   W -->|a person's click| G[Google Calendar, Drive, Sheets]
   W <-->|quotes, and fresh totals| J
   W --> P & T & X
+  W -->|one shared tool, in its own frame, asked each time| X
   T --> P & W
   J -. signed change notice .-> W
   P -. signed change notice .-> W
@@ -96,6 +97,8 @@ sequenceDiagram
   end
 ```
 
+**Look first.** Before anything new is suggested, the coordinator checks what the wedding already has: its own agents, connected businesses, generated sites and added services (`find_help`, on `whatFits` in Genesis). It says so when a need is already settled.
+
 If data changed after the draft, or the version differs, approval is refused. Without a model, a rule-built draft is offered and labelled as such.
 
 ## 5. The blueprint
@@ -146,7 +149,7 @@ The couple pastes an address. Their browser loads the site with the official run
 
 ## 8. Data and permissions
 
-Every wedding row carries a tenant, and the data layer adds the tenant to each query. A demo is a private seeded copy, deleted after 21 days by a daily job. A couple can keep it: they create an account with a passkey, and it then stays until they delete it.
+Every wedding row carries a tenant, and the data layer adds the tenant to each query. A demo is a private seeded copy that lasts 21 days. A couple can keep it: they create an account with a passkey, and it then stays until they delete it.
 
 | Who | How they prove it | What they reach |
 | --- | --- | --- |
@@ -159,6 +162,20 @@ Every wedding row carries a tenant, and the data layer adds the tenant to each q
 | Outside assistant | OAuth token for that wedding | Granted scopes, read-only |
 | Any model | Nothing | Can ask. Can never approve |
 
+### The life of a website
+
+| State | What visitors see | What happens to the data | The address |
+| --- | --- | --- | --- |
+| Open | Everything their role allows | | In use |
+| Closed for a while | "Closed for now". Files, MCP and calls from others stop too | Kept. The couple can open it again at once | Kept |
+| Demo past 21 days | Nothing | Deleted, every table | Given back |
+| Deleted by the couple | Nothing | Deleted, every table | Given back |
+
+- Every 15 minutes the timer gives back at most four ended demos, unless that round was needed for changes at businesses. Starting a wedding when no address is free gives back ended ones first.
+- **A kept wedding is never cleaned up**, whatever its dates say. Only its owner can delete it.
+- Doing it twice, or while a new wedding takes the same address, does no harm: each wedding has its own identity, and an address is only a pointer to it.
+- A new wedding at a used address inherits nothing. Old cookies, invitations, grants, tokens and business codes belong to the old identity and are refused. The caterer keeps clients apart by their code, not by address.
+
 - The server re-checks role, tenant, arguments and state on every action. The model has no authority.
 - Entry links carry a one-time token in the part of the address browsers do not send. It becomes a cookie for that site only.
 - Bookings are safe to repeat, and a database trigger refuses to oversell. Money is in whole pence.
@@ -169,6 +186,8 @@ Every wedding row carries a tenant, and the data layer adds the tenant to each q
 | Mode | What happens |
 | --- | --- |
 | Visitor's key | Straight from the browser to their provider. Never sent to our server or another site |
+| **The details themselves** | Everyday questions: date, times, venue, address, dress code, the plan for the day. No model at all |
+| The couple's allowance | The couple pays for chosen people, up to an amount. **Off everywhere except practice on this computer** |
 | Site's default | Our proxy: one fixed model, capped output and daily limits. **Locally this is a scripted fixture, labelled on screen** |
 | None | Replies, planning, approval, sharing and rule-built drafts still work. Partner quotes need an assistant |
 
@@ -176,18 +195,52 @@ Every wedding row carries a tenant, and the data layer adds the tenant to each q
 
 | Kind of call | Reading | Reply | Calls |
 | --- | --- | --- | --- |
-| Talking to the visitor | 12,000 tokens | 800 | 12 |
-| Our own helpers | 12,000 | 800 | 14 |
-| Partner sites' agents | 10,000 | 800 | 14 |
-| Drafting an agent or site | 14,000 | 3,000 | 6 |
+| Talking to the visitor | 12,000 tokens | 3,000 | 12 |
+| Our own helpers | 12,000 | 3,000 | 14 |
+| Partner sites' agents | 10,000 | 1,500 | 14 |
+| Drafting an agent or site | 16,000 | 6,000 | 6 |
 | **Whole message** | | **80,000 in all** | **30** |
+| A guest's or stranger's message | as above | 500 | **12, and 40,000 in all** |
 
-- **These numbers are provisional.** They come from scripted runs and one small local model, whose largest message used about 32,000 tokens and 14 calls. Hosted models must be measured first. `MODEL_BUDGETS` changes them; a wrong setting is refused, not ignored.
+- **These numbers are ceilings and provisional.** Only what is used is paid for. They come from the owner's proposals, scripted runs and one small local model. Hosted models must be measured first. `MODEL_BUDGETS` changes them; a wrong setting is refused, not ignored. All proposed ceilings, and which are in use, are in [tasks.ts](packages/vow/src/tasks.ts).
 - Room is set aside before each call, so calls made together cannot pass a limit together. The provider's own counts replace our estimates when it reports them.
 - A tool call that was cut short or is not one JSON object never runs. It is asked for once more, then the message stops with our own words.
 - **A draft is only ever the arguments of one named tool, as JSON.** Markdown, explanations and prose are never read as a draft. The server then checks the schema and rules, and the couple approves.
 - Running out cannot skip an approval: approvals are checked on the server, and each write happens whole or not at all.
 - The page enforces the message budget, so someone who changes the page spends only their own key. For the site's own model the servers also limit each reply, each visitor's calls, and calls and tokens per day.
+### Questions that need no model
+
+[answers.ts](packages/vow/src/answers.ts) answers only when it understands **every word** of a question. "When is dinner?" is answered; "Can we move dinner?" goes to the assistant. The page sends the server which facts it wants, never the question, and the server reads them fresh. So a changed time is right at once, with no cache to clear. The visitor can press "Ask the assistant instead".
+
+**We do not keep a cache of AI answers.** Common questions now cost nothing, and the rest depend on who asks and on live data. If real use shows repeats, the key must hold wedding, site, role, language, meaning, version of the data, prompt and model. Private details, availability, prices and bookings would never go in.
+
+### When the couple pays for others
+
+[allowance.ts](apps/edge/src/allowance.ts), in the same proxy as the site's default model.
+
+```mermaid
+flowchart LR
+  Q[A guest's question] --> D{In the details?}
+  D -- yes --> A[Answer. No model]
+  D -- no --> K{Own key?}
+  K -- yes --> P[Straight to their provider]
+  K -- no --> O{Couple pays for this role?}
+  O -- no --> S[Site's default, if any]
+  O -- yes --> R[Set aside the most it can cost:<br/>person, wedding, then everyone] --> M[Model] --> C[Charge the real cost]
+  R -- no room --> X[Stop, and say so]
+```
+
+- **Whose money and key.** An operator sets apart a key and an amount for this (`SPONSORED_AI`, `SPONSOR_KEY`). It is never the couple's own key, and nobody sees it. The couple chooses an amount up to the operator's, for whom, and for how long.
+- **One allowance for each wedding.** Its other websites draw on the same amount, so more sites never mean more money. They inherit the rule, not a key.
+- **It cannot be passed.** The most a call can cost is set aside first, in one database transaction. A call nobody reports back on counts in full.
+- **Per person:** 20 calls a minute for a guest, and a fifth of the allowance a day. There is no lifetime limit.
+- The couple is told at 50, 80, 95 and 100 percent, on their page. Used up means stopped. It never moves on to other money.
+- Stopping, the end date, closing the site, and the operator's switch all work on the next call.
+- Kept: calls, tokens and cost for each day, role and kind of work. Not kept: questions, answers or who asked.
+- **The specification allows this.** Section 4 lets the publisher run or pay for the default router, with `publisher_funded: true` and no key in the page. Because partner agents run in the same page, their calls use the allowance too.
+
+### In general
+
 - The runtime is unmodified. The page hands it a model client with the budget around it.
 - Juniper's own page has the runtime's limits and its own server's limits, not this message budget, because it shares no code with us.
 
@@ -231,6 +284,16 @@ Agent-to-agent calls between agentic sites stay on the official browser protocol
 
 The couple pastes an MCP address. Our gateway (`net.ts`) refuses private networks, odd ports and redirects, and limits time, size and number of calls. The tools' schemas are checked against a small safe subset and hashed. The same adviser and blueprint rules as in section 4 draft a helper limited to the chosen tools. After approval it joins the network, with a form built from the schema. Nothing is redeployed and no code is generated. The florist and a second service with renamed tools go through the same code.
 
+### A tool shared by another agentic website
+
+The couple can also paste the address of someone else's **agentic site** and add one of the tools it shares. The rules above apply, with three differences ([visit.ts](apps/shell/src/visit.ts)):
+
+- The tool runs in **their** page's own frame, through the official action bridge, in the couple's browser. Our server reads only the public manifest.
+- Only tools that read are offered. Anything that changes something stays on their site.
+- Every use is shown first, with exactly what will be sent. The list of tools is read again just before, and a change stops the call and pauses the helper.
+
+Genesis has no code for any one site. Two sites owned by other people were used this way on 31 December ([results](TESTING.md#two-independent-sites)). Neither is a partner.
+
 **When such a service fails.** Each answer is counted by kind after it has been sent (`counters.ts`): no wedding, address or words. A refusal of a request is not a fault. After three faults in a row the service is left alone for that wedding for 15 minutes, doubling to 6 hours; then one request may try. At the third fault its tools are read again. If they changed, the helper is switched off and a likely replacement for each lost tool is suggested, from its shape and words (`replacements` in Genesis). Only the couple can approve it. Other services, partners and weddings are unaffected.
 
 **Questions wait their turn.** If two consent or approval questions come at once, the page asks them one after the other.
@@ -262,7 +325,10 @@ flowchart LR
 
 ## 14. Known gaps
 
-- Only a staging copy is hosted, with invented data. No Google service, Claude connector or paid model has been used.
+- Only a staging copy is hosted, with invented data, and it runs an earlier version. No Google service, Claude connector or paid model has been used.
+- The couple's allowance has only met a pretend provider with pretend prices.
+- Everyday answers are in English only. Other languages go to the assistant.
+- What Genesis can and cannot do, row by row, is in the [audit](docs/GENESIS_AUDIT.md).
 - A small local model finished 28 of 30 tuned conversations, and solved 16 of 24 unseen ones without doing anything it must not. Rooms and travel takes about a minute of the 90 seconds allowed ([results](TESTING.md#a-real-local-model)).
 - "Kitchen staff" at Juniper & Rye and the house office are one-click demonstrations. A real business needs real sign-in.
 - Outside MCP services that need sign-in are refused for now.
@@ -281,6 +347,18 @@ flowchart LR
 | Worker `juniper-and-rye` + its own D1 | The caterer | Its own address |
 
 Both pass a deployment dry run on the free plan's limits (`npm run deploy:check`). A staging copy of each is live since 31 December; production is not deployed. See [DECISIONS.md](DECISIONS.md#pending-with-the-owner).
+
+### From ready-made addresses to any address
+
+Without a domain, each address is a Worker of its own, so there is a fixed number of them: 6 on staging, 24 planned for production. With a domain, one Worker answers for every name. The code already does both; `SITE_POOL` chooses.
+
+1. Buy the domain and add it to Cloudflare. Check that the free certificate covers `*.domain`.
+2. `node tools/deploy-check.mjs --domain NAME` writes the configuration: one Worker, one wildcard route, `SITE_POOL` empty.
+3. Deploy it beside the old Workers, on the same database. New weddings take names such as `asha-and-tom`.
+4. **An address is an origin.** Moving a kept wedding ends its cookies, passkeys and outside grants, because browsers and programs tie them to the address. So existing weddings stay where they are, or their owners choose to move and sign in again.
+5. Remove the old Workers when no wedding uses them.
+
+Nothing in the data changes: an address is one row that points to a wedding.
 
 ## 16. Hybrid operations (approved as an architecture on 31 December; the application has a staging copy; nothing in AWS is live)
 
@@ -305,3 +383,33 @@ No arrow leads from AWS back to a wedding. Remove AWS and everything else still 
 
 - Over public HTTPS: Claude's connector, the live Google adapters, and processor time after the changes of 31 December.
 - Phase 5: photo hero, invitation cards, gallery, the private dashboard's design, mobile and accessibility passes.
+
+## 18. Planned: describing a website in words
+
+**Nothing here is built.** Two ways to make a website, both kept:
+
+- **At once,** as today: two names, fixed rules, no model.
+- **In words:** "a quiet winter wedding, deep green, big photograph first".
+
+A design is data, like a blueprint, and never code:
+
+| Part | Holds |
+| --- | --- |
+| Tokens | Colours, type, spacing, corners, from checked ranges with readable contrast |
+| Layout | Which tested components appear, in what order and variant |
+| Sections | Extra ones, from a fixed set of kinds: text, list, gallery, questions, map |
+| Motion | One of a few levels. "Reduce motion" always wins |
+| Pictures | The couple's own uploads, by reference |
+| Card | The invitation's own design. It never moves with the website's |
+
+```mermaid
+flowchart LR
+  W[Words] --> P[Small design change, as JSON] --> C{Schema, contrast,<br/>only design fields} --> V[Private preview]
+  V -->|again or cancel| W
+  V -->|the couple publishes| N[New version, kept]
+  N -->|undo or restore| N
+```
+
+- A design record has no field for prices, guests, permissions, partners or agents, so a design change cannot touch them. A test compares those before and after.
+- Only the couple. Drafting uses the ceilings set aside for it in `tasks.ts`.
+- The home page should read like a wedding service people already trust. Partners appear when they are useful, not as a technical list.

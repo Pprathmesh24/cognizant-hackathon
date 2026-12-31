@@ -13,6 +13,8 @@ export interface Env {
   MODEL_DAILY_TOKENS: string;
   /** Changes to the budgets in Genesis, as JSON. Empty means none. */
   MODEL_BUDGETS?: string;
+  /** Questions a couple pays for, as JSON: provider, models, prices and spending limits. Empty means off. */
+  SPONSORED_AI?: string;
   BYOK_ROUTER: string;
   /** Without a wildcard domain: how many ready-made addresses there are, as "site:24" for site-01 to site-24. Empty means any address works. */
   SITE_POOL?: string;
@@ -30,6 +32,8 @@ export interface Env {
   USAGE_LOG?: string;
   /** Secrets. MODEL_KEY is unset locally. */
   MODEL_KEY?: string;
+  /** Only for questions a couple pays for. Never the same as anyone's own key. */
+  SPONSOR_KEY?: string;
   PARTNER_KEYS: string;
   /** Signs approvals and encrypts connection tokens. At least 32 characters. */
   SITE_SECRET: string;

@@ -1,6 +1,6 @@
 # Evidence and how to check it yourself
 
-Everything here was made on one computer, with invented people and businesses. **Nothing was hosted, no money was spent, and no Google, Claude or paid model service was used.**
+Everything here was made on one computer, with invented people and businesses. **Apart from the staging grades and two outside sites named in [TESTING.md](../../TESTING.md), nothing was hosted or contacted. No money was spent, and no Google, Claude or paid model service was used.**
 
 `results/` and `screens/` are made by `npm run verify` and `npm run evidence` and are **not in the repository**. Each [Check run](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions) attaches its own full results for 7 days. The findings are in [TESTING.md](../../TESTING.md).
 
@@ -18,7 +18,8 @@ Everything here was made on one computer, with invented people and businesses. *
 | `results/hosted-local.json` | The grader for a deployed copy, rehearsed on this computer. **Not hosted** |
 | `results/infra.txt` | What Terraform said about the AWS files, or that it was not installed |
 | `results/usage.json` | Requests, database rows and processor time per action |
-| `results/networks/` | A wedding's public network file before and after the florist was approved |
+| `results/networks/` | A wedding's public network file before and after the florist, and before and after an unknown agentic site's tool, was approved |
+| `results/interop.json` | Two real outside sites: what was sent, what came back, and the network before and after. **Only if `npm run test:interop` was run; needs the internet** |
 | `results/traces/` | The caterer's page asking the wedding's agent for totals. Private values appear by name only |
 | `screens/` | What the pages looked like at each step |
 
@@ -32,7 +33,7 @@ npm install && npm run setup && npm run build
 
 1. **Same source?** `node tools/evidence.mjs --digest` prints the digest in `results/summary.json`.
 2. **Official files untouched?** `npm run vendor:check`.
-3. **Everything at once:** `npm run verify`. It starts from empty databases and takes about seven minutes. Anything it cannot check on your computer is listed as blocked, not passed.
+3. **Everything at once:** `npm run verify`. It starts from empty databases and takes about eleven minutes. Anything it cannot check on your computer is listed as blocked, not passed.
 4. **By hand:** `npm run dev`, then open <http://vow.localhost:8787> and make a website.
    - Press **3 more people say yes**, then **Everyone replies**. A suggestion appears. No model call is made: the technical section at the foot of the page counts them.
    - Under **Connected services**, connect `http://florist.localhost:8792/mcp`. Open **See the network before and after**.

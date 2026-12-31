@@ -9,3 +9,4 @@ export * from "./approval.ts";
 export * from "./tools.ts";
 export * from "./budget.ts";
 export * from "./reuse.ts";
+export * from "./allowance.ts";

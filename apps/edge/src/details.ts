@@ -17,7 +17,7 @@ export const recordChange = (db: TenantDb, c: { key: string; old: string | null;
  * people editing the same thing get a conflict instead of one silently losing.
  */
 export async function saveDetails(w: Wedding, actor: Actor, body: Record<string, any>, source = "page"): Promise<Result> {
-  const asked = Array.isArray(body.changes) ? body.changes.slice(0, 14) : [];
+  const asked = Array.isArray(body.changes) ? body.changes.slice(0, 16) : [];
   if (!asked.length) throw new Refusal("Nothing to change.", 400);
   const now = new Map((await w.details()).map((d) => [d.key, d]));
   const { profile } = await w.row();

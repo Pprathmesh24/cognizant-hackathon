@@ -40,7 +40,7 @@ function App() {
   const props = { state, reload };
   const version = `${state.role ?? ""}${state.internal?.hash ?? ""}${(state.services ?? []).map((s: any) => s.label).join()}${(state.vendors ?? []).map((v: any) => v.key + v.siteUrl).join()}${(state.outside ?? []).map((x: any) => x.id + x.status).join()}${(state.passes ?? []).some((p: any) => p.state === "active")}`;
   return (
-    <AgentProvider version={version} eventRef={state.eventRef ?? visitorRef()} budgets={state.budgets}>
+    <AgentProvider version={version} eventRef={state.eventRef ?? visitorRef()} budgets={state.budgets} details={state.kind === "wedding"}>
       {notice && <p className="notice" role="alert">{notice} <button className="link" onClick={() => setNotice("")}>Close</button></p>}
       {state.kind === "vow" ? <VowPage {...props} /> : state.kind === "partner" ? <PartnerPage {...props} /> : state.kind === "service" ? <Portal {...props} /> : <WeddingPage {...props} />}
     </AgentProvider>

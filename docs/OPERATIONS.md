@@ -24,8 +24,8 @@ Solid lines are the product. Dotted lines are operations, and any of them can be
 
 | Part | What it does and why | Price risk | Proof | Limits |
 | --- | --- | --- | --- | --- |
-| Workers + D1 | Serves every site, each on its own address | $0 on Free: past a limit, requests are refused, not billed | Whole test suite locally, and [staging](../TESTING.md#hosted-results-31-december-2026-2008-utc) | First requests passed 10 ms of CPU. Fixed, not yet deployed |
-| [release.mjs](../tools/release.mjs) | Plans, deploys, goes back, removes. Acts only on the code for one exact plan | None by itself | 9 tests on a pretend Cloudflare, and one real staging deployment | Rollback and removal not yet used for real |
+| Workers + D1 | Serves every site, each on its own address | $0 on Free: past a limit, requests are refused, not billed | Whole test suite locally, and [staging](../TESTING.md#hosted-results-31-december-2026-2305-utc) | 3 of 158 requests passed 10 ms of CPU. None was stopped |
+| [release.mjs](../tools/release.mjs) | Plans, deploys, goes back, removes. Acts only on the code for one exact plan | None by itself | 9 tests on a pretend Cloudflare, and two real staging deployments | Rollback and removal not yet used for real |
 | [hosted.mjs](../tools/hosted.mjs) | Grades a deployed copy | None | 8 checks against the local copy, 16 against staging | The checker's real-model request is not made |
 | AWS Budgets | Emails when a charge or usage appears | Notifications are free | Terraform tests with a mocked AWS | Late by hours. Does not stop anything |
 | S3 | Holds one small batch and one answer, privately, for 7 days | Under a cent a month | As above | No free amount is listed for S3 |
@@ -36,13 +36,15 @@ Solid lines are the product. Dotted lines are operations, and any of them can be
 | [Docker image](../infra/docker/Dockerfile) | The same checks on any machine | None | Fixed to exact images | Built only in CI. No Docker on the owner's computer |
 | [Evaluations](../evals/cases.json) | 24 unseen requests, graded on what changed | $0 locally | [Results](../TESTING.md#unseen-requests) | Small. One run of each |
 | [Token budgets](../packages/genesis/src/budget.ts) | One limit on calls and tokens for each message, partner sites included | They lower it | 34 unit tests and [17 in Chrome](../TESTING.md#token-and-call-budgets) | Provisional until a hosted model is measured |
+| [Couple's allowance](../apps/edge/src/allowance.ts) | Lets a couple pay for guests' questions, up to an amount | Real money once switched on. **Off** | 6 unit tests, 6 with a pretend provider, 1 in Chrome | No real provider yet |
+| [Everyday answers](../packages/vow/src/answers.ts) | Answers dates, times and places from the details | They lower it | 46 unit tests, 1 API, 1 in Chrome | English only |
 | Circuit breaker | Leaves one failing outside service alone, for one wedding | None | 4 API tests, one in Chrome, and the rehearsal | Outside MCP services only, not agentic sites |
 
 ## Accounts
 
 | Account | State on 31 December |
 | --- | --- |
-| Cloudflare | **In use**, on the Free plan: staging only, 12 Workers and 2 databases. Wrangler on the owner's computer holds every permission; the [narrow sign-in](#hosted-claude-and-google-checks) is better |
+| Cloudflare | **In use**, on the Free plan: staging only, 12 Workers and 2 databases. Wrangler on the owner's computer was signed in again with [only the permissions a release needs](#hosted-claude-and-google-checks), without billing |
 | AWS | **Waits for the owner** to sign in or recover an account. No duplicate |
 | GitHub | [Published](https://github.com/Pprathmesh24/vow-cognizant-hackathon) with the owner's yes. Checks only: no secrets, and no environments yet |
 
@@ -93,7 +95,7 @@ Each row needs its own yes. Before asking, Claude shows the account, the changes
 | --- | --- | --- |
 | 1 | Choose the `workers.dev` name | Done. It is in the dashboard and in `.private/`, not here, because it resembles the owner's address |
 | 2 | Staging plan | `node tools/release.mjs plan staging --account ID --subdomain NAME` |
-| 3 | Deploy staging | The same with `deploy`, `--approve CODE --live`. First done on 31 December |
+| 3 | Deploy staging | The same with `deploy`, `--approve CODE --live`. First done on 31 December, and updated that evening |
 | 4 | Grade it | `node tools/hosted.mjs staging --subdomain NAME --checker --tail` |
 | 5 | AWS alerts only | `terraform -chdir=infra/aws/billing apply` |
 | 6 | AWS analysis, off | `terraform -chdir=infra/aws/ops apply`, then `-var enabled=true` for one run |
@@ -107,7 +109,7 @@ Each row needs its own yes. Before asking, Claude shows the account, the changes
 
 After staging is up and graded. **Not walked through yet**, so button names may differ. The owner does every sign-in, approval and secret.
 
-**Before the next deployment,** in the owner's own terminal. It opens Cloudflare and asks for the few permissions a release needs, instead of all of them, which would include billing:
+**If Wrangler has to sign in again,** in the owner's own terminal. This asks for the few permissions a release needs, instead of all of them, which would include billing. It is how the present sign-in was made:
 
 `npx wrangler login --scopes account:read user:read workers_scripts:write workers_tail:read d1:write`
 
@@ -140,6 +142,31 @@ Tests the 24 unseen requests with real models, on this computer. **Not approved,
 
 **What to expect.** Current Claude models always think first, and that counts as output. Our limit of 800 tokens for a chat step may cut some answers short. That is the measurement we need before fixing the budgets. They also refuse to be told which tool to use, so the harness sends "auto" and the site still accepts only the draft it asked for. This goes through Claude's [compatibility address](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), which Anthropic offers for comparing models and not for production.
 
+## Letting couples pay for guests
+
+**Off everywhere except practice on this computer, where prices are pretend.** How it works is in [ARCHITECTURE.md](../ARCHITECTURE.md#when-the-couple-pays-for-others). Before it is real, the owner approves an amount, and shows nobody the key.
+
+1. At the provider, make one key only for this. Set its own spending cap to the approved amount and turn automatic reload off. That cap is the outer guard.
+2. Claude Code writes `SPONSORED_AI` in [hosting.mjs](../tools/hosting.mjs), as a visible change in Git, with today's prices for a million tokens:
+
+   `{"provider":"https://openrouter.ai/api/v1","models":{"couple":"…","delegate":"…","guest":"…"},"prices":{"…":{"in":0.15,"out":0.47}},"wedding_usd":1,"total_usd":5}`
+
+   The deployment check refuses this until its rule is changed as well, on purpose.
+3. In the owner's terminal, for `stg-vow` and each `stg-site-…`: `npx wrangler secret put SPONSOR_KEY --name stg-vow`.
+4. Deploy with a yes to that plan. Couples then see the choice under **Assistant costs**. Nobody's allowance starts by itself.
+
+**To stop everyone at once,** with no deployment. It works on the next call:
+
+`npx wrangler d1 execute vow-staging --remote --command "UPDATE ai_total SET stopped = 1"`
+
+A couple stops their own with **Stop paying now**. Removing `SPONSORED_AI` and deploying removes the choice.
+
+## Addresses and ended demos
+
+- The timer gives back ended demos every 15 minutes, four at a time, and clears old records once a day before 04:00 UTC. **Staging does this only after the next approved deployment.** Until then its six addresses can fill up.
+- Kept weddings are never touched. Nothing else deletes one but its owner.
+- If all addresses are taken by weddings that have not ended, a new visitor is told so. The choices are a larger pool (a new plan) or [a domain](../ARCHITECTURE.md#from-ready-made-addresses-to-any-address).
+
 ## Publishing to GitHub
 
 Repository: [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh24/vow-cognizant-hackathon). Each verified milestone goes there as ordinary commits on `main`.
@@ -158,6 +185,7 @@ Raw results are not published. The last full run is attached to each Check run f
 | To | Do | What it leaves |
 | --- | --- | --- |
 | Turn off the default model | Leave `MODEL_UPSTREAM` empty, as now | Everything else works |
+| Stop every couple's allowance at once | [One database command](#letting-couples-pay-for-guests) | Own keys, everyday answers and the rest |
 | Put the earlier version back | `node tools/release.mjs rollback staging … --live` | The database as it is. A failed smoke test does this by itself |
 | Undo a database change | D1 Time Travel, up to 7 days on Free. The release writes down the point | Loses what was written since |
 | Remove staging | `node tools/release.mjs teardown staging … --live` | Nothing. It deletes only names it recorded creating |
@@ -209,4 +237,7 @@ What the service calls its tools decides the suggestion, through shapes and shar
 | 31 December | Our hosted grader listened to one Worker and never signed an MCP program in. Both would have left gaps in the real grades |
 | 31 December | **Showing one price cost more than everything else on the page.** The first use of a built-in formatter loads language data. Averages hid it: only the first request of each new Worker was slow |
 | 31 December | One import style pulled in every language of a schema library. Changing it halved the Worker, from 1,148 to 580 KB |
+| 31 December | A manifest that can be read proves little. Of two outside sites we tried, one does the whole job when asked, and the other shares only a list: its real work needs the caller's own model |
+| 31 December | The longest instruction costs more than the question. A guest asking when to arrive used 5,200 tokens to read and 40 to answer. Now it uses none |
+| 31 December | A shorter budget made our hostile test look safer than it was: the script was stopped before it had tried everything. Hostile runs now lift the page's limits |
 | 31 December | The release tool took an unknown word such as `--help` for "remove everything". It only printed the plan, and now refuses |

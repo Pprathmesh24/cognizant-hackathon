@@ -6,14 +6,14 @@
 export type TaskKind = "chat" | "tool" | "partner" | "draft";
 export interface Budgets { tasks: Record<TaskKind, { input: number; output: number; calls: number }>; workflow: { calls: number; tokens: number }; retries: number }
 
-/** Provisional. Set from scripted runs and one small local model, with room to spare. Measure hosted models before trusting them. */
+/** Provisional ceilings, not targets: only what is used is paid for. Models that think before answering count that as output. Measure hosted models before trusting them. */
 export const BUDGETS: Budgets = {
   tasks: {
-    chat: { input: 12_000, output: 800, calls: 12 },
-    tool: { input: 12_000, output: 800, calls: 14 },
-    partner: { input: 10_000, output: 800, calls: 14 },
+    chat: { input: 12_000, output: 3_000, calls: 12 },
+    tool: { input: 12_000, output: 3_000, calls: 14 },
+    partner: { input: 10_000, output: 1_500, calls: 14 },
     // The configuration of a new agent or site is longer than any answer.
-    draft: { input: 14_000, output: 3_000, calls: 6 },
+    draft: { input: 16_000, output: 6_000, calls: 6 },
   },
   workflow: { calls: 30, tokens: 80_000 },
   retries: 1,

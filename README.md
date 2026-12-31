@@ -9,7 +9,8 @@ A wedding website that can add its own agents, with the couple's permission, whe
 - Each wedding gets a website with its own public agent network file (`*.network.json`) that follows the [official format](vendor/agentic-web/README.md). Agents run in the visitor's browser.
 - Five independent businesses have their own agentic sites: hotel, coaches, venue, photographer and caterer. The wedding's agents call theirs, across origins, and theirs can call back later for fresh, permitted totals.
 - When replies show a gap, such as guests who need rooms and transport, Vow proposes a helper with its data, cost and permissions. Nothing is added until the couple approves.
-- A service nobody planned for can be connected by its MCP address. A florist appears this way with no florist code in the application.
+- A service nobody planned for can be connected by its MCP address, or by the address of another agentic website that shares a tool. A florist appears this way with no florist code in the application.
+- Everyday questions, such as when to arrive, are answered from the couple's details with no model. A couple can also offer to pay for their guests' other questions, up to an amount. That is switched off until spending is approved.
 - Vendor changes reach only the weddings they affect, with no page open and no model call.
 - Couples can keep a wedding with passkeys, see what is remembered and why, and give an outside assistant read-only access that they can end.
 
@@ -29,7 +30,7 @@ Open <http://vow.localhost:8787>, enter two names and press **Make our website**
 npm run verify
 ```
 
-This runs everything from empty databases, in about five minutes. Stop `npm run dev` first. Anything it cannot check on your computer is listed as blocked, not passed.
+This runs everything from empty databases, in about eleven minutes. Stop `npm run dev` first. Anything it cannot check on your computer is listed as blocked, not passed.
 
 ## How it fits together
 
@@ -63,11 +64,14 @@ More: [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [operations](d
 | Official checker, over public HTTPS | Passes for the 7 kinds of site on staging, with scripted answers |
 | Unit, API and browser tests | Pass. [Dated results](TESTING.md) |
 | Real 2B model, run locally, on 24 unseen requests | Did nothing it must not in 24. Solved 16. One run each |
-| Real HTTPS: consent, a visitor's own key, sites calling each other, MCP access | [Pass on staging](TESTING.md#hosted-results-31-december-2026-2008-utc) |
-| Cloudflare's 10 ms of processor time a request | Passed over by 9 of 151 requests; none was stopped. Fixed here, not yet measured there |
+| Real HTTPS: consent, a visitor's own key, sites calling each other, MCP access | [Pass on staging](TESTING.md#hosted-results-31-december-2026-2305-utc) |
+| Cloudflare's 10 ms of processor time a request | 3 of 158 requests took longer, at most 20 ms; none was stopped |
+| An agentic site owned by someone else | [One full exchange](TESTING.md#two-independent-sites) with a public site, invented data, run by hand |
+| Growing its own network | Works, with [an honest list of what is missing](docs/GENESIS_AUDIT.md) |
 | Larger models | Not tested |
 | Claude, and Google Calendar, Drive and Sheets | Tested only against local stand-ins |
 | Token and call limits for each message | Tested with scripted replies. Not yet with a hosted model |
+| A couple paying for guests | Tested with a pretend provider and pretend prices |
 | AWS | Terraform files, tested against an imitation. Never applied |
 
 Plan: [ROADMAP.md](ROADMAP.md). Current state: [PROJECT_STATE.md](PROJECT_STATE.md).

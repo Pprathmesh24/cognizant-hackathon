@@ -26,16 +26,16 @@ export function Details({ state, reload }: Props) {
 
 function Edit({ state, reload, saved, cancel }: Props & { saved: (t: string) => void; cancel: () => void }) {
   const v = (k: string) => state.details[k].value;
-  const [f, setF] = useState({ partnerA: v("partnerA"), partnerB: v("partnerB"), date: v("date"), venue: v("venue"), place: v("place"), arriveBy: hhmm(v("arriveBy")), ceremonyAt: hhmm(v("ceremonyAt")), endsAt: hhmm(v("endsAt")), story: (v("story") as string[]).join("\n\n") });
+  const [f, setF] = useState({ partnerA: v("partnerA"), partnerB: v("partnerB"), date: v("date"), venue: v("venue"), place: v("place"), address: v("address"), dressCode: v("dressCode"), arriveBy: hhmm(v("arriveBy")), ceremonyAt: hhmm(v("ceremonyAt")), endsAt: hhmm(v("endsAt")), story: (v("story") as string[]).join("\n\n") });
   const [day, setDay] = useState<Array<{ at: string; what: string; where: string }>>((v("schedule") as any[]).map((s) => ({ ...s, at: hhmm(s.at) })));
   const [reason, setReason] = useState(""), [problem, setProblem] = useState(""), [busy, setBusy] = useState(false);
-  const field = (k: keyof typeof f, label: string, type = "text") => <label>{label}<input type={type} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} required maxLength={80} pattern={type === "text" && k === "endsAt" ? "([01]\\d|2[0-4]):[0-5]\\d" : undefined} /></label>;
+  const field = (k: keyof typeof f, label: string, type = "text", needed = true) => <label>{label}<input type={type} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} required={needed} maxLength={80} pattern={type === "text" && k === "endsAt" ? "([01]\\d|2[0-4]):[0-5]\\d" : undefined} /></label>;
   const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
   const row = (i: number, k: "at" | "what" | "where", value: string) => setDay(day.map((d, n) => (n === i ? { ...d, [k]: value } : d)));
   const save = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true);
     const r = await saveDetails(state, {
-      partnerA: f.partnerA.trim(), partnerB: f.partnerB.trim(), date: f.date, venue: f.venue.trim(), place: f.place.trim(), arriveBy: min(f.arriveBy), ceremonyAt: min(f.ceremonyAt), endsAt: min(f.endsAt),
+      partnerA: f.partnerA.trim(), partnerB: f.partnerB.trim(), date: f.date, venue: f.venue.trim(), place: f.place.trim(), address: f.address.trim(), dressCode: f.dressCode.trim(), arriveBy: min(f.arriveBy), ceremonyAt: min(f.ceremonyAt), endsAt: min(f.endsAt),
       story: f.story.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean), schedule: day.map((d) => ({ ...d, at: min(d.at) })).sort((a, b) => a.at - b.at),
     }, reason);
     setBusy(false);
@@ -44,7 +44,7 @@ function Edit({ state, reload, saved, cancel }: Props & { saved: (t: string) => 
   };
   return (
     <form className="edit" onSubmit={save}>
-      <div className="grid">{field("partnerA", "First partner")}{field("partnerB", "Second partner")}{field("date", "Date", "date")}{field("venue", "Venue")}{field("place", "Place")}{field("arriveBy", "Guests arrive by", "time")}{field("ceremonyAt", "Ceremony", "time")}{field("endsAt", "The day ends (24:00 is midnight)")}</div>
+      <div className="grid">{field("partnerA", "First partner")}{field("partnerB", "Second partner")}{field("date", "Date", "date")}{field("venue", "Venue")}{field("place", "Place")}{field("address", "Venue address, if you want it shown", "text", false)}{field("dressCode", "Dress code, if there is one", "text", false)}{field("arriveBy", "Guests arrive by", "time")}{field("ceremonyAt", "Ceremony", "time")}{field("endsAt", "The day ends (24:00 is midnight)")}</div>
       <label>Your story. Leave an empty line between paragraphs<textarea rows={6} value={f.story} onChange={(e) => setF({ ...f, story: e.target.value })} /></label>
       <fieldset><legend>The day</legend>{day.map((d, i) => <div className="moment" key={i}><label><span className="sr">Time {i + 1}</span><input value={d.at} onChange={(e) => row(i, "at", e.target.value)} pattern="([01]\d|2[0-4]):[0-5]\d" required /></label><label><span className="sr">What happens {i + 1}</span><input value={d.what} onChange={(e) => row(i, "what", e.target.value)} required maxLength={60} /></label><label><span className="sr">Where {i + 1}</span><input value={d.where} onChange={(e) => row(i, "where", e.target.value)} required maxLength={60} /></label><button type="button" className="link" onClick={() => setDay(day.filter((_, n) => n !== i))}>Remove</button></div>)}
         {day.length < 14 && <button type="button" className="quiet small" onClick={() => setDay([...day, { at: "18:00", what: "", where: "" }])}>Add a moment</button>}</fieldset>

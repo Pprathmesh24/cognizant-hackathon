@@ -290,7 +290,7 @@ type Handler = (call: Call) => Promise<Result>;
 export const WEDDING_HANDLERS: Record<string, Handler> = {
   get_wedding_details: async ({ w }) => {
     const { profile: p } = await w.row();
-    return { ok: true, couple: await w.brand(), date: p.date, venue: p.venue, place: p.place, arrive_by: clock(p.arriveBy), ceremony: clock(p.ceremonyAt), ends: clock(p.endsAt), schedule: p.schedule.map((s) => `${clock(s.at)} ${s.what}, ${s.where}`), website: await w.origin(), demo: true };
+    return { ok: true, couple: await w.brand(), date: p.date, venue: p.venue, place: p.place, ...(p.address ? { address: p.address } : {}), ...(p.dressCode ? { dress_code: p.dressCode } : {}), arrive_by: clock(p.arriveBy), ceremony: clock(p.ceremonyAt), ends: clock(p.endsAt), schedule: p.schedule.map((s) => `${clock(s.at)} ${s.what}, ${s.where}`), website: await w.origin(), demo: true };
   },
   get_my_invitation: async (call) => {
     only(call, "guest");

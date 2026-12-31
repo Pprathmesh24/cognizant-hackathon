@@ -28,6 +28,8 @@ export const DETAILS: { [K in Key]: { label: string; parse: (v: unknown) => Wedd
   },
   venue: { label: "Venue", parse: text(80), show: String },
   place: { label: "Place", parse: text(80), show: String },
+  address: { label: "Venue address", parse: text(120, 0), show: (v) => v || "not given" },
+  dressCode: { label: "Dress code", parse: text(80, 0), show: (v) => v || "not given" },
   ceremonyAt: { label: "Ceremony", parse: (v) => minutesOf(v), show: clock },
   arriveBy: { label: "Guests arrive by", parse: (v) => minutesOf(v), show: clock },
   endsAt: { label: "The day ends", parse: (v) => minutesOf(v), show: clock },

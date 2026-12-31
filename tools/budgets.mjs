@@ -36,7 +36,7 @@ const DRAFT = "Please design help for the open need, the way we chose.", TRIP = 
 const nothing = (r) => !r.state.proposal && !r.state.internal && r.problem.includes("It was not used") && r.finished;
 try {
   const plain = await say(await need(), DRAFT);
-  check("a draft is asked for as one named tool call, with room for a longer reply, and other calls get less", plain.state.proposal && plain.seen.some((s) => s.forced === "website_propose_capability" && s.max === 3000) && plain.seen.some((s) => s.max === 800), plain.seen);
+  check("a draft is asked for as one named tool call, with room for a longer reply, and other calls get less", plain.state.proposal && plain.seen.some((s) => s.forced === "website_propose_capability" && s.max === 6000) && plain.seen.some((s) => s.max === 3000), plain.seen);
   check("the page shows the calls and tokens used", /^Budget: \d+ of 30 calls and about [\d,]+ of 80,000 tokens/.test(plain.line ?? ""), plain.line); bench.push(["Draft a helper", plain.line]);
 
   const cut = await say(await need(), DRAFT, { how: (tool, c, n) => { if (tool === "website_propose_capability" && n === 1) { const f = c.message.tool_calls[0].function; f.arguments = f.arguments.slice(0, 90); c.finish_reason = "length"; } return c; } });
@@ -66,7 +66,7 @@ try {
   // The server's own limits hold whatever a page asks for.
   spoil = null; seen = []; const post = (body) => fetch(`${VOW}/llm/v1/chat/completions`, { method: "POST", headers: { "content-type": "application/json", origin: VOW }, body: JSON.stringify({ messages: [{ role: "user", content: "hi" }], stream: true, ...body }) }).then((r) => r.text()), named = (name) => [{ type: "function", function: { name, parameters: {} } }];
   await post({ max_tokens: 50_000 }); await post({ max_tokens: 50_000, tools: named("website_propose_capability") }); await post({ max_tokens: 200 }); await post({ max_tokens: -5 }); await post({});
-  check("the server never allows a longer reply than its own limit", JSON.stringify(seen.map((s) => s.max)) === "[1500,3000,200,1500,1500]", seen.map((s) => s.max));
+  check("the server never allows a longer reply than its own limit", JSON.stringify(seen.map((s) => s.max)) === "[3000,6000,200,3000,3000]", seen.map((s) => s.max));
   const long = "x".repeat(190_000); let refused = null, n = 0; seen = []; while (n < 45 && !refused) { n++; const t = await post({ messages: [{ role: "user", content: long }] }); if (/free allowance/.test(t)) refused = t; }
   check("the day's token limit stops the site's own model before it is asked", refused && seen.length === n - 1, { asked: n, reached: seen.length });
 } finally { await browser.close(); model.close(); stop(); }

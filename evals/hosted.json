@@ -9,7 +9,7 @@
       "usd_per_million_out": 20,
       "base_url": "https://api.anthropic.com/v1",
       "price_read_on": "2026-12-31",
-      "max_output": 3000,
+      "max_output": 6000,
       "forced_tool": false,
       "approved_usd": 0
     },
@@ -20,7 +20,7 @@
       "usd_per_million_out": 10,
       "base_url": "https://api.anthropic.com/v1",
       "price_read_on": "2026-12-31",
-      "max_output": 3000,
+      "max_output": 6000,
       "forced_tool": false,
       "approved_usd": 0
     }
