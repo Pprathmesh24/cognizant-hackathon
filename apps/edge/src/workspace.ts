@@ -11,10 +11,12 @@ type Slot = { day: string; slot: string };
 interface Booked extends Slot { code: string; people: number; where: string; minutes: number }
 const MINUTES = 90, iso = () => new Date().toISOString();
 
-/** A London clock time as an exact moment, through the summer change. */
+/** One o'clock in the morning, universal time, on a month's last Sunday: when clocks in London change. */
+const lastSunday = (year: number, month: number) => { const end = new Date(Date.UTC(year, month + 1, 0, 1)); return end.getTime() - end.getUTCDay() * 86_400_000; };
+/** A London clock time as an exact moment, through the summer change. By rule, because the built-in time zones take a new Worker several milliseconds to load. */
 export function london(day: string, time: string): Date {
-  const guess = Date.parse(`${day}T${time}:00Z`), parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(guess).map((p) => [p.type, p.value]));
-  return new Date(guess - (Date.parse(`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:00Z`) - guess));
+  const guess = Date.parse(`${day}T${time}:00Z`), year = new Date(guess).getUTCFullYear();
+  return new Date(guess - (guess >= lastSunday(year, 2) && guess < lastSunday(year, 9) ? 3_600_000 : 0));
 }
 
 /** Times or a booking, signed by the connected caterer. Saving them sends nothing to anyone. */

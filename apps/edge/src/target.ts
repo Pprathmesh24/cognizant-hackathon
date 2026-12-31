@@ -20,13 +20,23 @@ export async function findSite(url: URL, env: Env): Promise<Target | null> {
   return site ? { kind: "tenant", w: new Wedding(env, new TenantDb(env.DB, site.tenant_id), site) } : null;
 }
 
+/** Vow's own site and the businesses' sites hold no private data and depend only on settings, so each is built once for those settings. */
+const built = new Map<string, CompiledSite>();
+const once = (settings: unknown[], make: () => CompiledSite) => {
+  const id = JSON.stringify(settings), had = built.get(id);
+  if (had) return had;
+  if (built.size > 20) built.clear();
+  const site = make(); built.set(id, site); return site;
+};
+
 export async function compile(env: Env, target: Target): Promise<{ site: CompiledSite; network: string }> {
   const siteEnv = (label: string) => {
     const baseUrl = originOf(env, label);
     return { baseUrl, model: env.MODEL_NAME, router: { baseUrl: `${baseUrl}/llm/v1`, byokUrl: env.BYOK_ROUTER, publisherFunded: true } };
   };
   if (target.kind === "tenant") return { site: await target.w.compile(), network: target.w.networkName() };
-  if (target.kind === "partner") return { site: compileSite(partnerSite(siteEnv(PARTNERS[target.key].host), target.key)), network: PARTNERS[target.key].network };
+  if (target.kind === "partner") { const at = siteEnv(PARTNERS[target.key].host); return { site: once([target.key, at], () => compileSite(partnerSite(at, target.key))), network: PARTNERS[target.key].network }; }
   const peer = (key: PartnerKey) => `${originOf(env, PARTNERS[key].host)}/${PARTNERS[key].network}`;
-  return { site: compileSite(vowSite(siteEnv("vow"), { rooms: peer("rooms"), coaches: peer("coaches"), venue: peer("venue"), photography: peer("photography"), caterer: env.CATERER_URL ? catererPeer(env) : null })), network: "vow" };
+  const at = siteEnv("vow"), links = { rooms: peer("rooms"), coaches: peer("coaches"), venue: peer("venue"), photography: peer("photography"), caterer: env.CATERER_URL ? catererPeer(env) : null };
+  return { site: once(["vow", at, links], () => compileSite(vowSite(at, links))), network: "vow" };
 }

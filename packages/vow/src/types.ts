@@ -35,7 +35,14 @@ export interface EventRequest { event_ref: string; version: number; date: string
 export interface Result { ok: boolean; reason?: string; sly_data?: Record<string, unknown>; [key: string]: unknown }
 export type Catalogue = Record<string, Capability>;
 
-export const money = (pence: number) => `£${(pence / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Written out by hand. The built-in formatter loads its language data on first use, which alone took a new Worker past the free plan's 10 ms. */
+export const money = (pence: number) => {
+  const p = Math.round(Math.abs(pence));
+  return `£${pence < 0 && p ? "-" : ""}${String(Math.floor(p / 100)).replace(/\B(?=(\d{3})+$)/g, ",")}.${String(p % 100).padStart(2, "0")}`;
+};
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** 2027-06-12 as "Saturday, 12 June 2027", by hand for the same reason. */
+export const longDate = (date: string) => { const d = new Date(`${date}T12:00:00Z`); return `${DAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 export const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 export const obj = (properties: Record<string, unknown> = {}, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });

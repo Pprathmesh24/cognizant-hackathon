@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JavaScript tool
-import { ceiling } from "../../tools/ceiling.mjs";
+import { ceiling, notApproved, paidRequest } from "../../tools/ceiling.mjs";
 // @ts-expect-error plain JavaScript tool
 import { gate, grade, unsupported } from "../../tools/grade.mjs";
 const { cases } = JSON.parse(readFileSync("evals/cases.json", "utf8"));
@@ -43,5 +43,16 @@ describe("spending ceilings for a paid model", () => {
     expect(() => p.before(10_000)).toThrow(/dollar ceiling/); expect(p.state.calls).toBe(1); const lost = p.before(100); p.after(lost, undefined); expect(p.state.usd).toBeCloseTo(0.0009 + lost); p.before(10); expect(() => p.before(10)).toThrow(/call ceiling/);
   });
   it("cannot start without both ceilings and a price, or above the approved budget", () => { for (const k of ["maxUsd", "maxCalls", "usdIn", "usdOut"]) expect(() => ceiling({ ...o, [k]: undefined })).toThrow(k); expect(() => ceiling({ ...o, maxUsd: 31 })).toThrow(); expect(() => ceiling({ ...o, maxUsd: NaN })).toThrow(); });
-  it("is off: the command refuses, and says so, before anything starts", () => { const r = spawnSync("node", ["tools/evals.mjs", "--hosted", "first-capable-model", "--max-usd", "1", "--max-calls", "10", "--live-paid"], { encoding: "utf8", env: { ...process.env, EVAL_KEY: "test-only" } }); expect(r.status).toBe(2); expect(r.stderr).toMatch(/^BLOCKED/); });
+  it("is off: the command refuses, and says so, before anything starts", () => { const r = spawnSync("node", ["tools/evals.mjs", "--hosted", "claude-opus", "--max-usd", "1", "--max-calls", "10", "--live-paid"], { encoding: "utf8", env: { ...process.env, EVAL_KEY: "test-only" } }); expect(r.status).toBe(2); expect(r.stderr).toMatch(/^BLOCKED: the owner has not approved/); });
+  it("needs the owner's own figure in the file, and stays under it", () => {
+    const { models } = JSON.parse(readFileSync("evals/hosted.json", "utf8")); expect(models.map((m: any) => m.approved_usd)).toEqual([0, 0]);
+    const yes = { ...models[0], approved_usd: 2 }; expect(notApproved(yes, 2)).toBeNull();
+    for (const [t, usd] of [[yes, 2.01], [yes, NaN], [{ ...yes, approved_usd: undefined }, 1], [{ ...yes, base_url: "http://x" }, 1], [{ ...yes, max_output: 0 }, 1], [undefined, 1]] as any) expect(notApproved(t, usd)).toBeTypeOf("string");
+  });
+  it("sends Claude only what it accepts, inside the site's own output limit", () => {
+    const t = { model_id: "m", max_output: 3000, forced_tool: false }, tools = [{ type: "function", function: { name: "propose" } }], b = { messages: [], tools, temperature: 0, top_p: 1, reasoning_effort: "none", stream: true, stream_options: {}, max_tokens: 800, tool_choice: { type: "function", function: { name: "propose" } } };
+    expect(paidRequest(b, t)).toEqual({ model: "m", messages: [], tools, tool_choice: "auto", stream: false, max_tokens: 800 });
+    expect(paidRequest({ ...b, max_tokens: 9000 }, t).max_tokens).toBe(3000); expect(paidRequest({ messages: [], tool_choice: "auto" }, t)).toEqual({ model: "m", messages: [], stream: false, max_tokens: 3000 });
+    expect(paidRequest(b, { ...t, forced_tool: true }).tool_choice).toEqual(b.tool_choice);
+  });
 });

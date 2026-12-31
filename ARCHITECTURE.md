@@ -262,7 +262,7 @@ flowchart LR
 
 ## 14. Known gaps
 
-- Nothing is hosted, and no Google service, Claude connector or paid model has been used.
+- Only a staging copy is hosted, with invented data. No Google service, Claude connector or paid model has been used.
 - A small local model finished 28 of 30 tuned conversations, and solved 16 of 24 unseen ones without doing anything it must not. Rooms and travel takes about a minute of the 90 seconds allowed ([results](TESTING.md#a-real-local-model)).
 - "Kitchen staff" at Juniper & Rye and the house office are one-click demonstrations. A real business needs real sign-in.
 - Outside MCP services that need sign-in are refused for now.
@@ -280,9 +280,9 @@ flowchart LR
 | Worker `vow` + D1 `vow` | Vow, weddings, generated sites, four partner sites, MCP, scheduled checks | One Worker behind a wildcard if there is a domain. Otherwise the same code under one Worker name per site, with a pool of 24 for new weddings |
 | Worker `juniper-and-rye` + its own D1 | The caterer | Its own address |
 
-Both pass a deployment dry run on the free plan's limits (`npm run deploy:check`). Neither is deployed; see [DECISIONS.md](DECISIONS.md#pending-with-the-owner).
+Both pass a deployment dry run on the free plan's limits (`npm run deploy:check`). A staging copy of each is live since 31 December; production is not deployed. See [DECISIONS.md](DECISIONS.md#pending-with-the-owner).
 
-## 16. Hybrid operations (approved as an architecture on 31 December; built and tested locally, nothing live)
+## 16. Hybrid operations (approved as an architecture on 31 December; the application has a staging copy; nothing in AWS is live)
 
 ```mermaid
 flowchart LR
@@ -303,5 +303,5 @@ No arrow leads from AWS back to a wedding. Remove AWS and everything else still 
 
 ## 17. Still to prove or build
 
-- Over public HTTPS: Claude's connector, the live Google adapters, processor time, and the checker's hosted rules.
+- Over public HTTPS: Claude's connector, the live Google adapters, and processor time after the changes of 31 December.
 - Phase 5: photo hero, invitation cards, gallery, the private dashboard's design, mobile and accessibility passes.

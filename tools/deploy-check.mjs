@@ -19,8 +19,10 @@ const check = (ok, text) => { results.push({ ok, text }); console.log(`${ok ? "P
 await Promise.all(configs.filter((c) => ["vow", "site-01", "juniper-and-rye", "stg-vow", "stg-juniper-and-rye"].includes(c.name)).map(async (c) => {
   try {
     await run(`${root}node_modules/.bin/wrangler`, ["deploy", "--dry-run", "--config", `${out}${c.name}.jsonc`, "--outdir", `${out}build/${c.name}`], { cwd: root, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } });
-    const file = `${out}build/${c.name}/${c.name.endsWith("juniper-and-rye") ? "worker" : "index"}.js`, gz = gzipSync(readFileSync(file)).length;
-    check(gz < 3_000_000, `${c.name} builds: ${Math.round(statSync(file).size / 1024)} KB, ${Math.round(gz / 1024)} KB compressed (free limit 3 MB)`);
+    const file = `${out}build/${c.name}/${c.name.endsWith("juniper-and-rye") ? "worker" : "index"}.js`, gz = gzipSync(readFileSync(file)).length, bytes = statSync(file).size;
+    check(gz < 3_000_000, `${c.name} builds: ${Math.round(bytes / 1024)} KB, ${Math.round(gz / 1024)} KB compressed (free limit 3 MB)`);
+    // Our own limit. One careless import once doubled the Worker, and every new copy of it has to read all of it.
+    check(bytes < 700_000, `${c.name} stays under 700,000 bytes of code: ${bytes}`);
   } catch (e) { check(false, `${c.name}: ${(e.stderr || e.message).slice(-1500)}`); }
 }));
 check(configs.length <= 100, `${configs.length} Workers, staging and production together (free limit 100)`);

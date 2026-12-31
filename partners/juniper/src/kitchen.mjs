@@ -17,7 +17,8 @@ const BUSY = ["2027-06-19", "2027-07-03", "2027-08-14"];
 export const isBusy = (day) => BUSY.includes(day);
 const MINIMUM = 30, SERVER_FEE = 14_500, KITCHEN_FEE = 85_000;
 
-export const pounds = (pence) => `£${(pence / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}`;
+// By hand: the built-in formatter loads its language data on first use, which costs a new Worker several milliseconds.
+export const pounds = (pence) => { const p = Math.round(Math.abs(pence)); return `£${pence < 0 && p ? "-" : ""}${String(Math.floor(p / 100)).replace(/\B(?=(\d{3})+$)/g, ",")}.${String(p % 100).padStart(2, "0")}`; };
 
 /** Per-head prices, plates made apart, one server for every 12 guests, a kitchen fee, and 4% off from 100 meals. */
 export function quote({ by_menu, by_diet = {}, extras = [], date = null, withdrawn = [] }) {

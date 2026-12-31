@@ -1,7 +1,28 @@
 {
-  "about": "Hosted models we may test later. None is approved. A model runs only with its published price filled in, a dollar ceiling, a call ceiling and the owner's yes.",
+  "about": "Hosted models we may test later. None is approved: approved_usd is 0 until the owner says yes to an amount. A run also needs a dollar ceiling, a call ceiling and a key. Prices are the published ones, for a million tokens.",
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing",
   "models": [
-    { "name": "first-capable-model", "model_id": null, "base_url": null, "usd_per_million_in": null, "usd_per_million_out": null, "price_read_on": null },
-    { "name": "second-capable-model", "model_id": null, "base_url": null, "usd_per_million_in": null, "usd_per_million_out": null, "price_read_on": null }
+    {
+      "name": "claude-opus",
+      "model_id": "claude-opus-5-6",
+      "usd_per_million_in": 4,
+      "usd_per_million_out": 20,
+      "base_url": "https://api.anthropic.com/v1",
+      "price_read_on": "2026-12-31",
+      "max_output": 3000,
+      "forced_tool": false,
+      "approved_usd": 0
+    },
+    {
+      "name": "claude-sonnet",
+      "model_id": "claude-sonnet-5-6",
+      "usd_per_million_in": 2,
+      "usd_per_million_out": 10,
+      "base_url": "https://api.anthropic.com/v1",
+      "price_read_on": "2026-12-31",
+      "max_output": 3000,
+      "forced_tool": false,
+      "approved_usd": 0
+    }
   ]
 }

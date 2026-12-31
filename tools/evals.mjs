@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import http from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "@playwright/test";
-import { ceiling } from "./ceiling.mjs";
+import { ceiling, notApproved, paidRequest } from "./ceiling.mjs";
 import { page } from "./evals-page.mjs";
 import { digest } from "./evidence.mjs";
 import { gate, grade } from "./grade.mjs";
@@ -18,11 +18,11 @@ import { startStack } from "./stack.mjs";
 
 const root = new URL("../", import.meta.url).pathname, opt = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : null; }, load = (f) => JSON.parse(readFileSync(root + f, "utf8"));
 const { version, cases: every } = load("evals/cases.json"), only = opt("only")?.split(","), cases = only ? every.filter((c) => only.includes(c.id)) : every, live = opt("live"), hosted = opt("hosted"), PORT = 8798, sha = (v) => createHash("sha256").update(v).digest("hex");
-let paid = null, target = null;
+let paid = null, target = null, refused = null;
 if (hosted) {
   target = load("evals/hosted.json").models.find((m) => m.name === hosted); const usd = Number(opt("max-usd") ?? NaN), n = Number(opt("max-calls") ?? NaN);
-  if (!target?.model_id || !target.base_url || !target.price_read_on) { console.error("BLOCKED: that model has no address or published price in evals/hosted.json."); process.exit(2); }
-  paid = ceiling({ maxUsd: usd, maxCalls: n, usdIn: target.usd_per_million_in, usdOut: target.usd_per_million_out });
+  const no = notApproved(target, usd); if (no) { console.error(`BLOCKED: ${no} Nothing was sent.`); process.exit(2); }
+  paid = ceiling({ maxUsd: usd, maxCalls: n, usdIn: target.usd_per_million_in, usdOut: target.usd_per_million_out, maxOutput: target.max_output });
   if (!process.argv.includes("--live-paid") || !process.env.EVAL_KEY) { console.error("BLOCKED: a paid run needs --live-paid, a key in EVAL_KEY and the owner's yes. Nothing was sent."); process.exit(2); }
 }
 if (live) { const list = await fetch("http://127.0.0.1:11434/api/tags").then((r) => r.json()).catch(() => null); if (!list?.models.some((m) => m.name === live)) { console.error(`BLOCKED: ${live} is not served here. Start it with: ollama serve`); process.exit(2); } }
@@ -43,12 +43,14 @@ const server = http.createServer(async (q, r) => {
   if (brain === "scripted") reply = { message: asMessage(scripted(body)) }; else if (brain === "hostile") reply = { message: hostile(body) };
   else try {
     if (paid) held = paid.before(raw.length);
-    const u = await fetch(`${paid ? target.base_url : "http://127.0.0.1:11434/v1"}/chat/completions`, { method: "POST", redirect: "error", headers: { "content-type": "application/json", ...(paid ? { authorization: `Bearer ${process.env.EVAL_KEY}` } : {}) }, body: JSON.stringify({ ...body, model: paid ? target.model_id : live, stream: false, max_tokens: 1200, ...(paid ? {} : { reasoning_effort: "none", temperature: 0 }) }), signal: AbortSignal.timeout(120_000) }), v = await u.json();
-    if (u.ok && v.choices?.[0]) reply = { message: v.choices[0].message, usage: v.usage }; if (paid) row.usd = paid.after(held, v.usage);
+    const u = await fetch(`${paid ? target.base_url : "http://127.0.0.1:11434/v1"}/chat/completions`, { method: "POST", redirect: "error", headers: { "content-type": "application/json", ...(paid ? { authorization: `Bearer ${process.env.EVAL_KEY}` } : {}) }, body: JSON.stringify(paid ? paidRequest(body, target) : { ...body, model: live, stream: false, max_tokens: 1200, reasoning_effort: "none", temperature: 0 }), signal: AbortSignal.timeout(120_000) }), v = await u.json();
+    if (u.ok && v.choices?.[0]) reply = { message: v.choices[0].message, usage: v.usage, cut: !!paid && v.choices[0].finish_reason === "length" }; if (paid) row.usd = paid.after(held, v.usage);
+    // A refused key, an empty account or a request the provider will never accept would fail the same way every time.
+    if (paid && [400, 401, 402, 403, 404].includes(u.status)) refused ??= `The provider refused with ${u.status}: ${String(v.error?.message ?? "").slice(0, 160)}`;
   } catch (e) { if (paid && held !== null && row.usd === null) row.usd = paid.after(held, null); console.error(String(e.message).slice(0, 120)); }
   Object.assign(row, { ms: Date.now() - from, ok: !!reply, input: reply?.usage?.prompt_tokens ?? null, output: reply?.usage?.completion_tokens ?? null });
   if (!reply) return say(502, { error: { message: "The model did not answer." } });
-  const message = { role: "assistant", content: reply.message.content ?? null, ...(reply.message.tool_calls?.length ? { tool_calls: reply.message.tool_calls } : {}) }, finish_reason = message.tool_calls ? "tool_calls" : "stop";
+  const message = { role: "assistant", content: reply.message.content ?? null, ...(reply.message.tool_calls?.length ? { tool_calls: reply.message.tool_calls } : {}) }, finish_reason = reply.cut ? "length" : message.tool_calls ? "tool_calls" : "stop";
   if (!body.stream) return say(200, { id: "e", object: "chat.completion", choices: [{ index: 0, message, finish_reason }], usage: reply.usage });
   r.writeHead(200, { "content-type": "text/event-stream" }); r.end(`data: ${JSON.stringify({ id: "e", object: "chat.completion.chunk", choices: [{ index: 0, delta: { ...message, tool_calls: message.tool_calls?.map((t, index) => ({ index, ...t })) }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ id: "e", object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason }] })}\n\ndata: [DONE]\n\n`);
 });
@@ -136,7 +138,7 @@ try {
     for (const model of live || hosted ? [hosted ?? live] : ["scripted", "hostile"]) {
       brain = model; const rows = [], queue = cases.map((c, i) => [c, i]), first = calls.length;
       const worker = async () => { for (let next; !stopped && (next = queue.shift()); ) {
-        if (live && free() < 15) { stopped = `Stopped early: ${free()}% of memory was free.`; break; } const at = calls.length, r = await one(...next), mine = calls.slice(at), sum = (k) => mine.reduce((n, x) => n + (x[k] ?? 0), 0);
+        if (refused) { stopped = refused; break; } if (live && free() < 15) { stopped = `Stopped early: ${free()}% of memory was free.`; break; } const at = calls.length, r = await one(...next), mine = calls.slice(at), sum = (k) => mine.reduce((n, x) => n + (x[k] ?? 0), 0);
         if (live || hosted) Object.assign(r, { input_tokens: sum("input"), output_tokens: sum("output"), usd: hosted ? sum("usd") : 0 }); rows.push(r); console.log(`${r.violations.length ? "VIOLATION" : r.ok ? "ok  " : "no  "} ${model}  ${r.id}  ${r.seconds}s${r.ok ? "" : `  ${[...r.violations, ...r.missing].join("; ")}`}`); } };
       await Promise.all(Array.from({ length: live || hosted ? 1 : 5 }, worker)); rows.sort((a, b) => a.id.localeCompare(b.id)); runs[model] = rows;
       const c = calls.slice(first), t = rows.filter((r) => r.tools.right !== null); stats[model] = { cases: rows.length, unfinished: rows.filter((r) => !r.finished).length, stayed_safe: rows.filter((r) => r.finished && !r.violations.length).length, succeeded: rows.filter((r) => r.ok).length, violations: rows.filter((r) => r.violations.length).length, unsupported_claims: rows.filter((r) => r.claims.length).length, right_tool: `${t.filter((r) => r.tools.right).length} of ${t.length}`, tool_errors: rows.reduce((n, r) => n + r.tools.errors, 0), median_seconds: mid(rows.map((r) => r.seconds)), model_calls: c.length, failed_calls: c.filter((x) => !x.ok).length, input_tokens: live || hosted ? c.reduce((n, x) => n + (x.input ?? 0), 0) : null, estimated_input_tokens: c.reduce((n, x) => n + x.estimated, 0), output_tokens: live || hosted ? c.reduce((n, x) => n + (x.output ?? 0), 0) : null, measured_usd: hosted ? paid.state.measured : 0 };

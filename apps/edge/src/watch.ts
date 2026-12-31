@@ -188,6 +188,7 @@ async function readFeed(env: Env, f: Feed, next: Feed): Promise<FeedEntry[]> {
 
 /** What this wedding sees about being kept informed. */
 export async function watching(w: Wedding) {
-  const vendors = await w.vendors(), feeds = (await w.env.DB.prepare("SELECT url, kind, checked_at, problem FROM feeds WHERE scope = 'public'").all<{ url: string; kind: string; checked_at: string | null; problem: string | null }>()).results;
+  // Public feeds belong to no wedding. Asking through the wedding's own connection lets this share the page's one trip.
+  const [vendors, feeds] = await Promise.all([w.vendors(), w.db.all<{ url: string; kind: string; checked_at: string | null; problem: string | null }>("SELECT url, kind, checked_at, problem FROM feeds WHERE scope = 'public' AND EXISTS (SELECT 1 FROM vendors WHERE tenant_id = ?1)")]);
   return vendors.flatMap((v) => { const f = feeds.find((x) => x.url === new URL(v.site_url).href); return f ? [{ name: v.name, how: f.kind === "feed" ? "its list of changes" : "its published agent files", checkedAt: f.checked_at, problem: f.problem }] : []; });
 }

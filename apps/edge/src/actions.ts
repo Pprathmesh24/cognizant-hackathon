@@ -63,13 +63,13 @@ export async function runAction(request: Request, env: Env, target: Target, door
   if (published.how === "get") return run();
   if (published.how === "post") return once(env, scope, requestId, name, run);
 
+  // Pressing the page's own button is the decision, so a form needs no second question.
+  if (door === "form") return once(env, scope, requestId, name, run);
   const key = await keyFor(env, "approval"), digest = await digestOf(args, sly);
   if (review) {
     const shown = await show!();
     return { ok: true, ...shown, approval: await signApproval({ scope, action: name, digest, jti: randomToken(), exp: Math.floor(Date.now() / 1000) + APPROVAL_SECONDS }, key) };
   }
-  // Pressing the page's own button is the decision, so a form needs no second question.
-  if (door === "form") return once(env, scope, requestId, name, run);
   const approved = await checkApproval(body.approval, key, { scope, action: name, digest }, new Date());
   if (!approved.ok) return { ok: false, code: "needs_review", reason: approved.reason };
   return once(env, scope, approved.jti, name, run);

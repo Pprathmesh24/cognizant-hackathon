@@ -25,6 +25,14 @@ export interface VendorRow { key: string; name: string; purpose: string; site_ur
 interface GuestRow { id: string; name: string; household: string; status: Guest["status"]; menu: Guest["menu"]; diet: Guest["diet"]; travel: Guest["travel"]; ready_at: number | null; needs_room: number; step_free: number; wave: number; room: string | null; trip: string | null }
 interface AnswerRow { kind: AnswerKind; id: string; status: "quote" | "booked"; code: string | null; version: number; request: string; quote: string; total: number; valid_until: string; recorded_at: string }
 
+/**
+ * The whole guest list as one compact value. Asking for rows sends every column's name with every guest, and unpacking
+ * that was the largest part of the processor time Cloudflare counted. A stored demo reply is never sent.
+ */
+const GUESTS = `SELECT json_group_array(json_array(id, name, household, status, menu, diet, travel, ready_at, needs_room, step_free, wave, room, trip)) AS list
+  FROM (SELECT * FROM guests WHERE tenant_id = ?1 ORDER BY id)`;
+const guestRow = (g: any[]): GuestRow => ({ id: g[0], name: g[1], household: g[2], status: g[3], menu: g[4], diet: g[5], travel: g[6], ready_at: g[7], needs_room: g[8], step_free: g[9], wave: g[10], room: g[11], trip: g[12] });
+
 /** Loads one tenant's data once per request. Every read goes through TenantDb. */
 export class Wedding {
   constructor(readonly env: Env, readonly db: TenantDb, readonly site: SiteRow) {}
@@ -49,11 +57,13 @@ export class Wedding {
   details() {
     return this.once("details", async () => (await this.db.all<{ key: string; value: string; version: number; updated_at: string }>("SELECT key, value, version, updated_at FROM facts WHERE tenant_id = ?1")).map((d) => ({ ...d, value: JSON.parse(d.value) as unknown })));
   }
-  guestRows() { return this.once("guests", () => this.db.all<GuestRow>("SELECT * FROM guests WHERE tenant_id = ?1 ORDER BY id")); }
-  async guests(): Promise<Guest[]> {
-    return (await this.guestRows()).map((g) => ({ id: g.id, name: g.name, household: g.household, status: g.status, menu: g.menu, diet: g.diet, travel: g.travel, readyAt: g.ready_at, needsRoom: !!g.needs_room, stepFree: !!g.step_free, wave: g.wave }));
+  guestRows() { return this.once("guests", async () => (JSON.parse((await this.db.one<{ list: string }>(GUESTS))!.list) as any[][]).map(guestRow)); }
+  /** One guest, for a page that is theirs. Nobody else's details are read. */
+  guestRow(id: string | null) { return this.once(`guest:${id}`, () => this.db.one<GuestRow>("SELECT id, name, household, status, menu, diet, travel, ready_at, needs_room, step_free, wave, room, trip FROM guests WHERE tenant_id = ?1 AND id = ?2", id)); }
+  guests(): Promise<Guest[]> {
+    return this.once("people", async () => (await this.guestRows()).map((g) => ({ id: g.id, name: g.name, household: g.household, status: g.status, menu: g.menu, diet: g.diet, travel: g.travel, readyAt: g.ready_at, needsRoom: !!g.needs_room, stepFree: !!g.step_free, wave: g.wave })));
   }
-  async facts(): Promise<Facts> { return facts(await this.guests()); }
+  facts(): Promise<Facts> { return this.once("counts", async () => facts(await this.guests())); }
   vendors() { return this.once("vendors", () => this.db.all<VendorRow>("SELECT * FROM vendors WHERE tenant_id = ?1 AND status = 'connected' ORDER BY rowid")); }
   services() { return this.once("services", () => this.db.all<SiteRow>("SELECT * FROM sites WHERE tenant_id = ?1 AND kind = 'service' AND status = 'active' ORDER BY created_at")); }
   suggestions() {
@@ -107,9 +117,11 @@ export class Wedding {
     const handles = covered.size ? { stay: covered.has("stay"), arrivals: covered.has("arrivals") } : undefined;
     return buildPlan({ guests, profile: row.profile, eventRef, version: row.rsvp_version, stay: fresh.stay ?? answers.stay, coach: fresh.coach ?? answers.coach, now: new Date(), handles });
   }
-  async meals() {
-    const [row, guests] = await Promise.all([this.row(), this.guests()]);
-    return mealTotals(guests, { eventRef: await this.origin(), version: row.rsvp_version, asOf: row.rsvp_changed_at, date: row.profile.date });
+  meals() {
+    return this.once("meals", async () => {
+      const [row, guests] = await Promise.all([this.row(), this.guests()]);
+      return mealTotals(guests, { eventRef: await this.origin(), version: row.rsvp_version, asOf: row.rsvp_changed_at, date: row.profile.date });
+    });
   }
 
   async links(): Promise<Links> {

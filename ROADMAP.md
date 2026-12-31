@@ -71,13 +71,15 @@ Work through these in order, one small working slice each. How each part works i
 | --- | --- | --- |
 | ◐ | 4.5 Accounts. Cloudflare is ready; AWS waits for the owner | The owner is signed in to Cloudflare, then AWS, without a duplicate account, an upgrade or a charge |
 | ☑ | 4.5 Staging kit | Deploy, smoke test, rollback and teardown are rehearsed locally; the hosted grader runs against the local stack |
-| ⏸ | 4.5 Hosted grades | Every [hosted check](TESTING.md#hosted-checks-still-needed) has a real result. Needs Wrangler sign-in and a yes to the plan |
+| ☑ | 4.5 Staging deployed, by the owner on 31 December | Twelve Workers and two databases match the recorded versions; six public addresses answer over HTTPS |
+| ◐ | 4.5 Hosted grades. All pass except processor time | Every [hosted check](TESTING.md#hosted-checks-still-needed) has a real result |
+| ◐ | 4.9 Faster first requests. Done and tested here; waits for a deployment | No request on staging takes more than 10 ms of processor time |
 | ☑ | 4.6 AWS plan. Checked by Terraform with a mocked AWS | Terraform tests pass with a mocked provider; off by default; worst-case work and cost are calculated; the local analyser gives the same answer as the Lambda code |
 | ⏸ | 4.6 Billing bootstrap, then the workload | Applied separately, each after its own yes |
 | ☑ | 4.7 Releases | Workflows pass a static check: pinned, no secrets on pull requests, manual gates. Rollback and teardown are tested |
 | ☑ | 4.7 Docker image and Actions run | The image builds and passes; one Actions run is seen ([passing run](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53018291742)) |
 | ☑ | 4.8 Evaluations | Unseen cases are graded on resulting state; a permission violation fails the release; the dashboard keeps scripted and live apart |
-| ⏸ | 4.8 Two capable hosted models | Needs approved spending and a ceiling |
+| ⏸ | 4.8 Two capable hosted models. Claude Opus 5.6 and Sonnet 5.6 are set up, with spending at 0 | Needs an approved amount and a key |
 | ☑ | 4.8 follow-up: token and call budgets. Limits are provisional until a hosted model is measured | Per-task and whole-workflow limits, set from benchmarks, count retries and partner hops. Drafts are schema-valid JSON only. Running out, or invalid or truncated JSON, writes nothing and weakens no approval ([brief](docs/BRIEF.md#48-follow-up-token-and-call-budgets-added-31-december)) |
 | ☑ | 4.7 Repository | The reviewed project is on GitHub with its history kept, nothing private in it, and checks on pull requests and `main` |
 | ☑ | 4.9 Incidents | An injected incompatibility is found, tied to its schema change, isolated alone, repaired after approval, and recovered; losing telemetry delays nothing |

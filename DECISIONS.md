@@ -62,12 +62,15 @@
 | 56 | One token and call budget for each message, counted in the page, with separate limits on our servers | Partner agents and retries all run in the visitor's browser, so only there can one total cover them. Visitors with their own key are protected too | Limits per agent only. Counting only on our server, which never sees a visitor's own model |
 | 57 | A draft is the arguments of one named tool. A cut or malformed call is asked for once more, then dropped | Half a JSON object can look like a smaller request. Text has no schema | Repairing broken JSON. Reading a draft out of prose or Markdown |
 | 58 | The evaluation container runs without Docker's system-call filter, but with no network, root or capabilities | The official checker refuses to run Chrome without its own sandbox, and the filter blocks that sandbox | Turning Chrome's sandbox off, or changing the checker |
+| 59 | Money, dates and London time are formatted by our own small functions, checked against the built-in ones | The built-in ones load language data on first use. That took 12 to 40 ms in each new Worker, against a limit of 10 | Paying $5 a month. Keeping Workers warm, which cannot be promised |
+| 60 | The guest list crosses from the database as one compact value. Vow's and the businesses' own sites are built once per Worker. Wedding data is still read fresh on every request | Less to unpack, with nothing private or stale kept between requests | Caching weddings |
+| 61 | A paid evaluation needs the owner's figure in [hosted.json](evals/hosted.json) as well as the command's own ceilings. It is 0 now | A key and a typed command should not be enough to spend | Trusting the command line |
 
 ## Pending with the owner
 
 Nothing here blocks local work.
 
-1. **Actual deployment.** Needs Wrangler sign-in and a yes to the exact staging plan. Cloudflare is ready: Free plan, `workers.dev` name set, nothing deployed. The hybrid was approved as an architecture only.
+1. **The next deployment.** Staging has run commit `09498bb` since 31 December. The faster version waits for a yes to its own plan. Production is a separate, later decision.
 2. **Spending.** None is approved. Model credit (about $3–5) and a domain (about $11) are the only likely needs.
 3. **Final name.** Vow is a working name. [An AI wedding planner on the App Store](https://apps.apple.com/us/app/-/id6760184714) already uses it.
 4. **Google credentials**, to try the live Calendar, Drive and Sheets adapters.

@@ -8,10 +8,15 @@ export const cookie = (env: Env, name: string, value: string, maxAge: number) =>
 export const readCookie = (request: Request, name: string) => (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;
 
 /** A link that signs someone in. Guests may reuse theirs; every other link works once. */
-export async function entryLink(db: TenantDb, label: string, role: Exclude<Role, "public">, subject: string | null, hours = 24, account: string | null = null) {
-  const token = randomToken();
-  await db.run("INSERT INTO entry_links (tenant_id, token_hash, label, role, subject, expires_at, account_id) VALUES (?1,?2,?3,?4,?5,?6,?7)", await sha256(token), label, role, subject, new Date(Date.now() + hours * HOURS).toISOString(), account);
+export async function entryLink(...of: Parameters<typeof entryRow>) {
+  const { token, row } = await entryRow(...of);
+  await row.run();
   return token;
+}
+/** The same link, not saved yet, so a new wedding can save it in the same trip as everything else. */
+export async function entryRow(db: TenantDb, label: string, role: Exclude<Role, "public">, subject: string | null, hours = 24, account: string | null = null) {
+  const token = randomToken();
+  return { token, row: db.prepare("INSERT INTO entry_links (tenant_id, token_hash, label, role, subject, expires_at, account_id) VALUES (?1,?2,?3,?4,?5,?6,?7)", await sha256(token), label, role, subject, new Date(Date.now() + hours * HOURS).toISOString(), account) };
 }
 
 export async function enter(env: Env, db: TenantDb, label: string, token: unknown): Promise<{ actor: Actor; cookies: string[] }> {

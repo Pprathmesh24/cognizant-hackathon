@@ -26,7 +26,7 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 
 | Command | What it does | Time here |
 | --- | --- | --- |
-| `npm run verify` | Everything below except the real models, from empty databases. What cannot be checked here is listed as blocked | about 4 min |
+| `npm run verify` | Everything below except the real models, from empty databases. What cannot be checked here is listed as blocked | about 7 min |
 | `npm run vendor:check` | The official runtime and checker are unmodified | under 1 s |
 | `npm run typecheck`, `npm test` | Types; pricing, planning, growth, blueprints, signatures, deletion | under 5 s |
 | `npm run docs:check` | Links and commands in these documents exist | under 1 s |
@@ -45,15 +45,61 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `npm run docker:check` | Builds the evaluation image and runs everything inside it. Needs Docker | about 6 min in CI |
 | `npm run publish:check` | Nothing private is staged for a commit | under 1 s |
 | `node tools/hosted.mjs local` | The grader for a deployed copy, rehearsed here: consent and refusal between sites, a visitor's key, the caterer's own site, and an MCP program signing in and being cut off | 10 s |
-| `npm run usage` | Requests, database rows and processor time | 30 s |
+| `npm run usage` | Requests, database rows and trips, and processor time. Fails if a busy request makes more trips than now | 30 s |
+| `node tools/cold.mjs` | What a new Worker's first requests cost in processor time. Fails if the first page costs over twice the second | 6 s a start |
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
+
+## Hosted results, 31 December 2026, 20:08 UTC
+
+`node tools/hosted.mjs staging --subdomain NAME --checker --tail`, on the staging copy of commit `09498bb`, deployed by the owner. Public HTTPS, Cloudflare Workers Free, hosted D1, invented data. **Model answers were scripted.** 15 of 16 grades pass.
+
+| Grade | Result |
+| --- | --- |
+| Six public sites and a new wedding are up, private and joined together | Pass |
+| MCP: refused without a grant; an independent program connects after the couple agrees, reads one wedding only, and stops when revoked | Pass |
+| Saying no to another site contacts nobody and saves nothing | Pass, in Chrome |
+| A visitor's key goes from the browser to the provider, across two sites, after consent, and never to us | Pass, in Chrome, with a stand-in provider and an invented key |
+| The caterer reads 83 from its own site with no wedding page open, and nothing after access ends | Pass, in Chrome |
+| Official checker, files and page, without local mode: wedding, Vow, rooms, coaches, venue, photographer, Juniper | 7 of 7 pass. P4 warns on six, [explained below](#earlier-results) |
+| The invented wedding is deleted afterwards | Pass |
+| Every request within 10 ms of processor time | **Fail: 9 of 151 over, none stopped by Cloudflare** |
+
+The checker's P2 request to a real model was not made, because no model is approved. Page data took 219 ms from here (middle of several), a network file 117 ms.
+
+**The nine slow requests:** page data at 27, 19, 17, 14 and 13 ms; starting a wedding at 23 and 18; an assistant's sign-in page at 17 and its answer at 12.
+
+### Why, and what changed
+
+First requests were slow, not all requests. A new Worker's first page data cost 23 ms here and its second under 9. Middle and worst of 7 fresh starts each, by this computer's profiler (`node tools/cold.mjs 7`):
+
+| First request of a new Worker | Before | After |
+| --- | --- | --- |
+| The couple's page data | 23.0 ms, worst 110.8 | **8.1 ms, worst 10.1** |
+| Starting a wedding | 17.7, worst 29.4 | 13.5, worst 17.4 |
+| Signing in | 7.3, worst 8.9 | 6.6, worst 9.1 |
+| An assistant's sign-in page | 7.4, worst 9.0 | 7.4, worst 10.1: no gain |
+
+- **Main cause:** the built-in money, date and time zone formatters load language data on first use. Ours are written by hand and give the same text for every amount and day tested.
+- The Worker is half the size, 580 KB instead of 1,148.
+- The guest list crosses as one compact value, without the stored demo replies. A guest's page reads one guest, not the whole list.
+- Page data takes 3 database trips and starting a wedding 4, with 7 fewer statements.
+- Pressing a page's own button no longer prepares an approval key it never used.
+- **Unchanged:** permission checks come first, every wedding read is scoped to its tenant, and wedding data is never kept between requests.
+
+**These are this computer's figures. They compare two versions; they do not prove Cloudflare's 10 ms.** Starting a wedding and an assistant's sign-in may still go over. Only the next deployment can show it.
+
+Tests that keep it so: `tests/unit/speed.test.ts` (no such formatter in server code; same text as before), a limit of 700,000 bytes of code, limits on database trips, and the first-request check. The last two run in `npm run verify`.
+
+## Results, 31 December 2026, 20:35 UTC (faster first requests)
+
+`npm run verify`, source `9c7da6de…`. **All 19 checks passed, none blocked.** Unit is now 166, and the first-request check is new. Model answers were scripted. This version is not deployed.
 
 ## Results, 31 December 2026, 18:56 UTC (ready for staging)
 
 `npm run verify`, source `e8748106…`. **All 18 checks passed, none blocked.** Unit is now 159. Only the tools that release and grade a hosted copy changed since the results below. Nothing was hosted, and model answers were scripted.
 
-The grader now also signs an independent MCP program in and out, refuses a contact between sites, listens to four Workers for processor time, and keeps the official checker's full reports. Its rehearsal passes 8 of 8 here. **The two parts that need public hosting, processor time and the checker without local mode, have never run.**
+The grader now also signs an independent MCP program in and out, refuses a contact between sites, listens to four Workers for processor time, and keeps the official checker's full reports. Its rehearsal passes 8 of 8 here. The two parts that need public hosting, processor time and the checker without local mode, had not run then.
 
 ## Results, 31 December 2026, 17:18 UTC (token budgets, and Terraform for the first time)
 
@@ -208,7 +254,8 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 
 - **Terraform against real AWS,** and the release and AWS workflows on GitHub.
 - **Token budgets with a real model.**
-- **Anything hosted:** HTTPS, Cloudflare's processor limit, hosted D1, the checker without local mode.
+- **The faster version on Cloudflare.** Staging still runs the earlier one.
+- **A real rollback or removal of staging.**
 - **The real Google services and Claude's connector.** Both need the owner.
 - A model larger than 2B. The 4B one filled this computer's memory, so it was stopped.
 - Browsers other than Chrome; a real phone; screen readers.
@@ -217,9 +264,11 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 
 ## Hosted checks still needed
 
-1. The official checker, without `--local-site`, on each public address, and with a real model for P2.
-2. Two sites on different HTTPS hosts calling each other, with pop-ups and frames.
-3. CPU time for starting a wedding (268 guests) and compiling a network file, against 10 ms.
+Items done on 31 December are in the [hosted results](#hosted-results-31-december-2026-2008-utc).
+
+1. The checker's P2 request, with a real model.
+2. Processor time of the faster version, against 10 ms.
+3. Claude's own connector, and Google Calendar, Drive and Sheets.
 4. The model proxy's daily and visitor limits, with a real key capped at the provider.
 
 ## Planned tests, nothing built yet

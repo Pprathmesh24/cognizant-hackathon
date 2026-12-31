@@ -18,6 +18,8 @@ const migrations = (dir) => readdirSync(root + dir).filter((f) => f.endsWith(".s
 
 /** Everything the owner needs to see before saying yes. The code at the end stands for exactly this. */
 export function plan(what, { env, account, subdomain, state = null, source = digest() }) {
+  // Anything unknown once fell through to the plan that removes everything.
+  if (!["deploy", "rollback", "teardown"].includes(what)) throw new Error(`There is no "${what}". Choose plan, deploy, rollback or teardown.`);
   const h = hosting({ env, subdomain, ids: state?.ids });
   const files = [...migrations("apps/edge/migrations"), ...migrations("partners/juniper/migrations")], fresh = files.filter((f) => !state?.migrations?.includes(f.name));
   const body = {

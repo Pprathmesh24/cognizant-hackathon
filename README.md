@@ -2,7 +2,7 @@
 
 A wedding website that can add its own agents, with the couple's permission, when real planning needs appear. It is an entry for the Cognizant Open Agentic Web Challenge, built on **Genesis**, a reusable engine with no wedding code in it.
 
-> **Status, 31 December 2026.** Everything below runs and is tested on one computer. **Nothing is hosted yet.** The default assistant is a scripted fixture, labelled on screen. Guests, businesses, prices and bookings are invented. "Vow" is a working name.
+> **Status, 31 December 2026.** Everything below runs and is tested on one computer. A **staging copy** with invented data runs on Cloudflare's free plan and passes the official checker over HTTPS. It is not the entry's public address yet. The default assistant is a scripted fixture, labelled on screen. Guests, businesses, prices and bookings are invented. "Vow" is a working name.
 
 ## What it does
 
@@ -60,9 +60,12 @@ More: [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [operations](d
 | | State |
 | --- | --- |
 | Official checker, local mode | Passes for all 12 kinds of site |
+| Official checker, over public HTTPS | Passes for the 7 kinds of site on staging, with scripted answers |
 | Unit, API and browser tests | Pass. [Dated results](TESTING.md) |
 | Real 2B model, run locally, on 24 unseen requests | Did nothing it must not in 24. Solved 16. One run each |
-| Real HTTPS, Cloudflare limits, larger models | Not tested |
+| Real HTTPS: consent, a visitor's own key, sites calling each other, MCP access | [Pass on staging](TESTING.md#hosted-results-31-december-2026-2008-utc) |
+| Cloudflare's 10 ms of processor time a request | Passed over by 9 of 151 requests; none was stopped. Fixed here, not yet measured there |
+| Larger models | Not tested |
 | Claude, and Google Calendar, Drive and Sheets | Tested only against local stand-ins |
 | Token and call limits for each message | Tested with scripted replies. Not yet with a hosted model |
 | AWS | Terraform files, tested against an imitation. Never applied |

@@ -2,7 +2,7 @@
 
 How the hybrid is run, for the owner, reviewers and any new session. The brief is [here](BRIEF.md#phases-45-to-49-hybrid-operations-added-31-december-2026); progress is in [ROADMAP.md](../ROADMAP.md); results are in [TESTING.md](../TESTING.md).
 
-**State words:** *planned* (written down), *local* (works on this computer), *mocked* (Terraform against an imitation of AWS), *simulated* (our stand-in for a service), *live* (the real service), *blocked* (waits for someone), *paid* (costs money). **Today nothing is live and nothing has cost money.**
+**State words:** *planned* (written down), *local* (works on this computer), *mocked* (Terraform against an imitation of AWS), *simulated* (our stand-in for a service), *live* (the real service), *blocked* (waits for someone), *paid* (costs money). **Today only Cloudflare staging is live, and nothing has cost money.**
 
 ## How the parts fit
 
@@ -24,9 +24,9 @@ Solid lines are the product. Dotted lines are operations, and any of them can be
 
 | Part | What it does and why | Price risk | Proof | Limits |
 | --- | --- | --- | --- | --- |
-| Workers + D1 | Serves every site, each on its own address | $0 on Free: past a limit, requests are refused, not billed | Whole test suite, locally | 10 ms of CPU a request is unproven until hosted |
-| [release.mjs](../tools/release.mjs) | Plans, deploys, goes back, removes. Acts only on the code for one exact plan | None by itself | 8 tests on a pretend Cloudflare | Never used on a real account |
-| [hosted.mjs](../tools/hosted.mjs) | Grades a deployed copy | None | 6 checks against the local copy | Hosted grades still to come |
+| Workers + D1 | Serves every site, each on its own address | $0 on Free: past a limit, requests are refused, not billed | Whole test suite locally, and [staging](../TESTING.md#hosted-results-31-december-2026-2008-utc) | First requests passed 10 ms of CPU. Fixed, not yet deployed |
+| [release.mjs](../tools/release.mjs) | Plans, deploys, goes back, removes. Acts only on the code for one exact plan | None by itself | 9 tests on a pretend Cloudflare, and one real staging deployment | Rollback and removal not yet used for real |
+| [hosted.mjs](../tools/hosted.mjs) | Grades a deployed copy | None | 8 checks against the local copy, 16 against staging | The checker's real-model request is not made |
 | AWS Budgets | Emails when a charge or usage appears | Notifications are free | Terraform tests with a mocked AWS | Late by hours. Does not stop anything |
 | S3 | Holds one small batch and one answer, privately, for 7 days | Under a cent a month | As above | No free amount is listed for S3 |
 | Lambda | Runs the same analysis as the local tool | Far inside the monthly free allowance | The same code is tested locally | One batch a day |
@@ -42,7 +42,7 @@ Solid lines are the product. Dotted lines are operations, and any of them can be
 
 | Account | State on 31 December |
 | --- | --- |
-| Cloudflare | **Ready**, on the Free plan, with nothing in it. The `workers.dev` name is not chosen yet |
+| Cloudflare | **In use**, on the Free plan: staging only, 12 Workers and 2 databases. Wrangler on the owner's computer holds every permission; the [narrow sign-in](#hosted-claude-and-google-checks) is better |
 | AWS | **Waits for the owner** to sign in or recover an account. No duplicate |
 | GitHub | [Published](https://github.com/Pprathmesh24/vow-cognizant-hackathon) with the owner's yes. Checks only: no secrets, and no environments yet |
 
@@ -93,7 +93,7 @@ Each row needs its own yes. Before asking, Claude shows the account, the changes
 | --- | --- | --- |
 | 1 | Choose the `workers.dev` name | Done. It is in the dashboard and in `.private/`, not here, because it resembles the owner's address |
 | 2 | Staging plan | `node tools/release.mjs plan staging --account ID --subdomain NAME` |
-| 3 | Deploy staging | The same with `deploy`, `--approve CODE --live` |
+| 3 | Deploy staging | The same with `deploy`, `--approve CODE --live`. First done on 31 December |
 | 4 | Grade it | `node tools/hosted.mjs staging --subdomain NAME --checker --tail` |
 | 5 | AWS alerts only | `terraform -chdir=infra/aws/billing apply` |
 | 6 | AWS analysis, off | `terraform -chdir=infra/aws/ops apply`, then `-var enabled=true` for one run |
@@ -107,7 +107,7 @@ Each row needs its own yes. Before asking, Claude shows the account, the changes
 
 After staging is up and graded. **Not walked through yet**, so button names may differ. The owner does every sign-in, approval and secret.
 
-**Before the first deployment,** in the owner's own terminal. It opens Cloudflare and asks for the few permissions a release needs, instead of all of them, which would include billing:
+**Before the next deployment,** in the owner's own terminal. It opens Cloudflare and asks for the few permissions a release needs, instead of all of them, which would include billing:
 
 `npx wrangler login --scopes account:read user:read workers_scripts:write workers_tail:read d1:write`
 
@@ -128,6 +128,17 @@ Afterwards `npx wrangler logout` ends it.
 5. Connect Calendar, Drive and Sheets on a staging wedding. Check for one event after two tries, one folder, one budget sheet, and a shown conflict. Then disconnect.
 
 To undo: remove the connector in Claude, remove the app under the Google account's third-party access, and delete the Google project.
+
+## A paid Claude run
+
+Tests the 24 unseen requests with real models, on this computer. **Not approved, and never run.**
+
+1. In the [Claude Console](https://platform.claude.com/), the owner makes a separate workspace, sets its [spend limit](https://platform.claude.com/spending/spend-limits) to $5, leaves automatic reload off, and makes one key in it. The provider's limit is the outer guard.
+2. After a yes to an amount, Claude Code sets `approved_usd` for that model in [hosted.json](../evals/hosted.json). It is a visible change in Git.
+3. In the owner's terminal, so the key never reaches the chat: `read -s EVAL_KEY && export EVAL_KEY`, then `npm run evals -- --hosted claude-sonnet --max-usd 1.50 --max-calls 120 --live-paid`. Opus is `claude-opus`, with `--max-usd 2.50`.
+4. The run stops before a call that could pass either ceiling, and at once if the provider refuses the key or the request. Then `unset EVAL_KEY` and delete the key.
+
+**What to expect.** Current Claude models always think first, and that counts as output. Our limit of 800 tokens for a chat step may cut some answers short. That is the measurement we need before fixing the budgets. They also refuse to be told which tool to use, so the harness sends "auto" and the site still accepts only the draft it asked for. This goes through Claude's [compatibility address](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), which Anthropic offers for comparing models and not for production.
 
 ## Publishing to GitHub
 
@@ -196,3 +207,6 @@ What the service calls its tools decides the suggestion, through shapes and shar
 | 31 December | Repeating a flaky test 24 times showed our first explanation was wrong. The fault was in the test |
 | 31 December | Wrangler asks for every permission by default, billing included. Naming five is enough for our releases |
 | 31 December | Our hosted grader listened to one Worker and never signed an MCP program in. Both would have left gaps in the real grades |
+| 31 December | **Showing one price cost more than everything else on the page.** The first use of a built-in formatter loads language data. Averages hid it: only the first request of each new Worker was slow |
+| 31 December | One import style pulled in every language of a schema library. Changing it halved the Worker, from 1,148 to 580 KB |
+| 31 December | The release tool took an unknown word such as `--help` for "remove everything". It only printed the plan, and now refuses |

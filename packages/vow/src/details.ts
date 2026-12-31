@@ -1,5 +1,5 @@
 import type { WeddingProfile } from "./seed.ts";
-import { clock, money } from "./types.ts";
+import { clock, longDate, money } from "./types.ts";
 
 /** The details a couple can change. Each says how to check a value and how to show it. */
 type Key = Exclude<keyof WeddingProfile, never>;
@@ -23,7 +23,7 @@ export const DETAILS: { [K in Key]: { label: string; parse: (v: unknown) => Wedd
   partnerA: { label: "First partner", parse: name, show: String },
   partnerB: { label: "Second partner", parse: name, show: String },
   date: {
-    label: "Date", show: (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
+    label: "Date", show: longDate,
     parse: (v) => { const d = String(v ?? ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)) || new Date(d).toISOString().slice(0, 10) !== d || d < "2027-01-01" || d > "2035-12-31") throw new Error("Give a real date from 2027 on."); return d; },
   },
   venue: { label: "Venue", parse: text(80), show: String },

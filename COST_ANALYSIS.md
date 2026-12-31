@@ -15,7 +15,8 @@ Target: **$0 actual charges.** Budgets on AWS only notify, and late; they do not
 
 - One message can use at most 30 model calls and 80,000 tokens, partner sites and retries included. At $0.50 for a million tokens that is $0.04. The site's own model is also held to 1,500 calls and 3 million tokens a day when hosted, about $1.50 at that price, and it is switched off now
 - GitHub's checks run free on a public repository
-- Evaluations cost nothing here. A paid model runs only with a published price, a dollar ceiling, a call ceiling and the owner's yes. The most each call could cost is set aside before it is sent, so the total cannot pass the ceiling
+- Evaluations cost nothing here. A paid model runs only with a published price, an amount the owner approved, a dollar ceiling, a call ceiling and a key. The most each call could cost is set aside before it is sent, so the total cannot pass the ceiling
+- **Two Claude models are ready to test and not approved.** One pass of the 24 unseen requests is about 48 calls and 160,000 to 200,000 input tokens. With up to 38,000 output tokens that is about $1.50 for Opus 5.6 ($4 in, $20 out for a million) and $0.75 for Sonnet 5.6 ($2 and $10). Estimated from local runs, not measured. Claude has no free tier; the smallest purchase is $5 ([prices](https://platform.claude.com/docs/en/about-claude/pricing), read 31 December)
 - Cloudflare's page now gives 1,000 database statements a request on Free, not the 50 we planned for (read 31 December). Our checks keep the stricter 50
 
 ## Forecast, if the owner approves it
@@ -86,9 +87,10 @@ The official examples default to `alibaba/qwen3.8-flash` on Otari. Otari's own p
 | **D1 rows written** | 100,000 | **about 117. This is the first limit to be reached** |
 
 - **Writes are the ceiling.** Most come from the invented guest list. If judging needs more than about 100 new weddings a day, a smaller guest list or one $5 month solves it.
-- **Processor time is the main unknown.** The free plan allows 10 ms a request. The local profiler shows about 10 to 12 ms for the couple's page, 6 to 8 for a guest's, 5 to 6 for a network file and 17 to 22 for starting a wedding, which is two requests. It was 16 for the couple's page before reads were grouped (decision 41). Most of that time is the database connector, which may behave differently on Cloudflare. Only a hosted test can settle it. If it fails, the paid plan is $5 a month.
+- **Processor time was the main unknown, and staging has now measured it.** The free plan allows 10 ms a request. Of 151 requests on 31 December, 9 took longer, at most 27 ms, and Cloudflare stopped none. The cause was first use: showing one price loaded the runtime's language data, 12 to 40 ms by itself, in every new copy of the Worker. Money, dates and London time are now written by hand (decision 59). On this computer a new Worker's first page data fell from 23.0 to 8.1 ms, and its worst from 111 to 10. **The hosted figure after the change is not known until the next deployment.** If it still fails, the paid plan is $5 a month.
+- Between first uses little changed: about 10 ms for the couple's page and 6 for a guest's, within the profiler's own variation. Most of that is the local database connector.
 - Storage: weddings are small and demos are deleted after 21 days. The free limit is 500 MB.
-- Scheduled triggers: 4 of 5. Workers: 30 of 100 without a domain.
+- Scheduled triggers: 4 of 5, one of them for staging. Workers: 42 of 100 with staging and production together, without a domain.
 - Watching businesses makes **no model calls**, whether or not anything changed.
 
 **Likely monthly cost if hosted as designed: $0** with visitors' own keys or no default model, about $0.01 per full journey with a capped default model, and $5 more only if a limit above bites.

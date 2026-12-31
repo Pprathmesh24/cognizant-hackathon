@@ -22,7 +22,7 @@ export interface CoachQuote { trips: Trip[]; passengers: number; vehicles: numbe
 export function planTrips(req: Pick<TravelRequest, "arrive_by" | "leave_at" | "pickups">, taken: Record<string, number>): { ok: true; quote: CoachQuote } | { ok: false; reason: string } {
   const left: Record<string, number> = Object.fromEntries(VEHICLES.map((v) => [v.id, v.fleet - (taken[v.id] ?? 0)]));
   const groups: Pickup[][] = [];
-  for (const p of [...req.pickups].filter((p) => p.passengers > 0).sort((a, b) => a.place.localeCompare(b.place) || a.ready_at - b.ready_at)) {
+  for (const p of [...req.pickups].filter((p) => p.passengers > 0).sort((a, b) => (a.place < b.place ? -1 : a.place > b.place ? 1 : 0) || a.ready_at - b.ready_at)) {
     const last = groups.at(-1);
     const seats = (last ?? []).reduce((n, x) => n + x.passengers, 0) + p.passengers;
     if (last && last[0]!.place === p.place && p.ready_at - last[0]!.ready_at <= MAX_WAIT && seats <= 49 && onTime(p, req.arrive_by)) last.push(p);

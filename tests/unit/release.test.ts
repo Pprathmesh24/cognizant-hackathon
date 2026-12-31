@@ -21,6 +21,7 @@ describe("releases, rehearsed against a pretend Cloudflare", () => {
     await expect(go("deploy", cloud, { approve: old, source: "two" })).rejects.toThrow(/Not approved/); // the source changed after the yes
     await expect(go("deploy", cloud, { approve: old, account: "b".repeat(32) })).rejects.toThrow(/Not approved/);
     await expect(go("deploy", cloud, { gate: () => ({ ok: false, why: "a permission was broken" }) })).rejects.toThrow(/a permission was broken/);
+    for (const what of ["--help", "delete", ""]) expect(() => plan(what, { env: "staging", account, subdomain, source: "one" })).toThrow(/There is no/);
     expect(cloud.log).toEqual([]);
   });
   it("deploys twelve staging Workers and two databases, and keeps every secret out of commands and state", async () => {

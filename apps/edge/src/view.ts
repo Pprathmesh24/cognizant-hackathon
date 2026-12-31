@@ -13,9 +13,27 @@ import { openChanges, watching } from "./watch.ts";
 import { tastingRow } from "./workspace.ts";
 import type { Wedding } from "./wedding.ts";
 
+/** Everything only the couple's page shows. */
+function couplesPage(w: Wedding, actor: Actor) {
+  const wedding = w.site.kind === "wedding";
+  return Promise.all([
+    w.vendors(), w.db.all<any>("SELECT id, vendor_key, scopes, created_at, expires_at, revoked_at, last_used_at FROM grants WHERE tenant_id = ?1 ORDER BY created_at DESC LIMIT 20"),
+    w.db.all<any>("SELECT id, label, planned, spent FROM budget_lines WHERE tenant_id = ?1"), w.guestRows(),
+    w.db.all<any>("SELECT seq, at, kind, detail FROM events WHERE tenant_id = ?1 ORDER BY seq DESC LIMIT 60"), w.meals(), w.db.one<any>("SELECT * FROM proposals WHERE tenant_id = ?1 AND status = 'waiting' ORDER BY created_at DESC LIMIT 1"),
+    w.db.all<any>("SELECT a.name, m.role FROM members m JOIN accounts a ON a.id = m.account_id WHERE m.tenant_id = ?1 ORDER BY m.joined_at"),
+    w.db.all<any>("SELECT id, client_name, client_id, scopes, role, subject, created_at, expires_at, revoked_at, last_used_at FROM oauth_grants WHERE tenant_id = ?1 ORDER BY created_at DESC LIMIT 20"),
+    w.db.all<any>("SELECT trip, status, late, who, at FROM pickup_log WHERE tenant_id = ?1"),
+    wedding ? googleView(w, actor) : null, tastingRow(w), wedding ? servicesView(w) : [], openChanges(w), watching(w), passesView(w),
+  ]);
+}
+
 /** What one role may see. The page shows only this, so hiding something in the page is never the control. */
 export async function viewState(w: Wedding, actor: Actor, operator: boolean) {
-  await (actor.role === "public" || actor.role === "helper" ? Promise.all([w.row(), w.services()]) : w.load());
+  // Only what this person may see is read. The couple's page asks for everything at the same moment, so it is one trip.
+  const [, more] = await Promise.all([
+    actor.role === "public" || actor.role === "helper" ? Promise.all([w.row(), w.services()]) : actor.role === "guest" ? Promise.all([w.row(), w.services(), w.answers(), w.guestRow(actor.subject)]) : w.load(),
+    actor.role === "couple" ? couplesPage(w, actor) : null,
+  ]);
   const row = await w.row();
   const p = row.profile;
   const service = w.site.kind === "service" ? (JSON.parse(w.site.blueprint!) as Blueprint) : null;
@@ -33,7 +51,7 @@ export async function viewState(w: Wedding, actor: Actor, operator: boolean) {
   }
 
   if (actor.role === "guest") {
-    const g = (await w.guestRows()).find((x) => x.id === actor.subject);
+    const g = await w.guestRow(actor.subject);
     if (!g) return base;
     const trips = (await w.answers()).coach?.quote.trips ?? [];
     const place = g.travel === "air" ? "airport" : g.travel === "train" ? "station" : null;
@@ -61,23 +79,12 @@ export async function viewState(w: Wedding, actor: Actor, operator: boolean) {
     stay: answers.stay && { id: answers.stay.id, status: answers.stay.status, code: answers.stay.code, total: money(answers.stay.total), lines: answers.stay.quote.lines.map((l) => ({ hotel: l.hotel, kind: l.kind.replace("_", "-"), rooms: l.rooms })) },
     coach: answers.coach && { id: answers.coach.id, status: answers.coach.status, code: answers.coach.code, total: money(answers.coach.total), trips: answers.coach.quote.trips.map((t) => ({ id: t.id, from: t.from, leaves: clock(t.departs), arrives: clock(t.arrives), passengers: t.passengers, stepFree: t.step_free, vehicles: t.vehicles.map((v) => v.name) })) },
   };
-  const waitingRow = () => w.db.one<any>("SELECT * FROM proposals WHERE tenant_id = ?1 AND status = 'waiting' ORDER BY created_at DESC LIMIT 1");
   if (actor.role === "delegate") {
     const mine = settled.filter((s) => s.owner === actor.subject);
     return { ...base, services, handling: mine.map((m) => m.key), logistics: mine.length ? logistics : null };
   }
 
-  const wedding = w.site.kind === "wedding";
-  // One trip for everything else on the couple's page.
-  const [vendors, grants, budget, guests, events, meals, proposal, partners, assistants, pickupLog, google, tasting, outside, changes, watched, passes] = await Promise.all([
-    w.vendors(), w.db.all<any>("SELECT id, vendor_key, scopes, created_at, expires_at, revoked_at, last_used_at FROM grants WHERE tenant_id = ?1 ORDER BY created_at DESC LIMIT 20"),
-    w.db.all<any>("SELECT id, label, planned, spent FROM budget_lines WHERE tenant_id = ?1"), w.guestRows(),
-    w.db.all<any>("SELECT seq, at, kind, detail FROM events WHERE tenant_id = ?1 ORDER BY seq DESC LIMIT 60"), w.meals(), waitingRow(),
-    w.db.all<any>("SELECT a.name, m.role FROM members m JOIN accounts a ON a.id = m.account_id WHERE m.tenant_id = ?1 ORDER BY m.joined_at"),
-    w.db.all<any>("SELECT id, client_name, client_id, scopes, role, subject, created_at, expires_at, revoked_at, last_used_at FROM oauth_grants WHERE tenant_id = ?1 ORDER BY created_at DESC LIMIT 20"),
-    w.db.all<any>("SELECT trip, status, late, who, at FROM pickup_log WHERE tenant_id = ?1"),
-    wedding ? googleView(w, actor) : null, tastingRow(w), wedding ? servicesView(w) : [], openChanges(w), watching(w), passesView(w),
-  ]);
+  const [vendors, grants, budget, guests, events, meals, proposal, partners, assistants, pickupLog, google, tasting, outside, changes, watched, passes] = more!;
   const waiting = proposal && { id: proposal.id, hash: proposal.hash, author: proposal.author, corrections: JSON.parse(proposal.corrections), blueprint: JSON.parse(proposal.blueprint) as Blueprint };
   const caterer = vendors.find((v) => v.key === "caterer"), codeFor = caterer && (await clientCode(w.env, w.db.tenant, caterer));
   return {
