@@ -24,7 +24,7 @@ async function openSession(env: Env, account: string): Promise<string[]> {
 }
 /** Who is signed in, and a fresh cookie when the session is due for renewal. */
 export async function whoIsAccount(request: Request, env: Env): Promise<{ me: Me | null; hash: string; cookies: string[] }> {
-  const token = readCookie(request, "a"), hash = token ? await sha256(token) : "", now = Date.now();
+  const token = readCookie(env, request, "a"), hash = token ? await sha256(token) : "", now = Date.now();
   const s = token ? await env.DB.prepare("SELECT a.id, a.name, s.created_at, s.expires_at FROM account_sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?").bind(hash, iso(now)).first<any>() : null;
   if (!s) return { me: null, hash, cookies: [] };
   const until = Math.min(now + FOR, Date.parse(s.created_at) + AT_MOST);

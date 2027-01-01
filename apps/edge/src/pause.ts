@@ -13,7 +13,7 @@ export async function pausedAnswer(request: Request, url: URL, w: Wedding): Prom
   const path = url.pathname, closed = { ok: false, code: "paused", reason: "This website is closed for now. The couple can open it again." };
   if (ANYONE.has(path)) return null;
   if (path !== "/api/state" && !COUPLE.has(path)) return closed;
-  const { actor } = await whoIs(request, w.db, w.site.label);
+  const { actor } = await whoIs(w.env, request, w.db, w.site.label);
   if (actor.role === "couple") return null;
   return path === "/api/state" ? { kind: "paused" } : closed;
 }

@@ -20,6 +20,8 @@ export interface Env {
   SITE_POOL?: string;
   /** Put before every address, such as "stg-", so staging and production can never share a name. */
   SITE_PREFIX?: string;
+  /** "1" on a domain of our own: Vow itself is at BASE_HOST, every other site one level below it, and cookies are locked to their own host. */
+  APEX?: string;
   /** Which release this is, for operations counters. */
   RELEASE?: string;
   /** Work to finish after the answer has been sent. Set for each request. */
@@ -38,7 +40,7 @@ export interface Env {
   /** Signs approvals and encrypts connection tokens. At least 32 characters. */
   SITE_SECRET: string;
 }
-export const originOf = (env: Env, label: string) => `${env.SCHEME}://${env.SITE_PREFIX ?? ""}${label}.${env.BASE_HOST}`;
+export const originOf = (env: Env, label: string) => (env.APEX && label === "vow" ? `${env.SCHEME}://${env.BASE_HOST}` : `${env.SCHEME}://${env.SITE_PREFIX ?? ""}${label}.${env.BASE_HOST}`);
 
 export function poolOf(env: Env): string[] {
   const [, name, n] = /^([a-z]{2,20}):(\d{1,2})$/.exec(env.SITE_POOL ?? "") ?? [];

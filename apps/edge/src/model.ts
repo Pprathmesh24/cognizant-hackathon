@@ -29,7 +29,7 @@ export async function modelProxy(request: Request, env: Env, target: Target): Pr
   const stream = body.stream === true;
   const drafting = Array.isArray(body.tools) && body.tools.some((t: any) => /^website_propose_/.test(String(t?.function?.name))), ip = request.headers.get("cf-connecting-ip") ?? "local";
   if (target.kind === "tenant" && env.SPONSORED_AI) {
-    const { actor, session } = await whoIs(request, target.w.db, target.w.site.label), paid = await reserve(target.w, actor, session?.hash ?? null, ip, body, new TextEncoder().encode(text).length, drafting);
+    const { actor, session } = await whoIs(target.w.env, request, target.w.db, target.w.site.label), paid = await reserve(target.w, actor, session?.hash ?? null, ip, body, new TextEncoder().encode(text).length, drafting);
     // Used up means stopped. It never moves on to somebody else's money.
     if (typeof paid === "string") return say(paid, stream);
     if (paid) return callPaid(paid, body, stream, env);

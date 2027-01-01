@@ -52,7 +52,7 @@ export async function runAction(request: Request, env: Env, target: Target, door
   } else {
     const { w } = target;
     // A shared call ignores cookies, so a site cannot borrow the session of whoever is browsing it.
-    const actor: Actor = shared ? { role: "public", subject: null } : (await whoIs(request, w.db, w.site.label)).actor;
+    const actor: Actor = shared ? { role: "public", subject: null } : (await whoIs(w.env, request, w.db, w.site.label)).actor;
     const call: Call = { w, actor, args, sly, shared, proof: typeof sly.partner_access === "string" ? sly.partner_access : null };
     scope = `t:${w.db.tenant}:${actor.role}:${actor.account ?? actor.subject ?? ""}`;
     // Tools of an outside service have no code of their own here. One gateway serves them all.

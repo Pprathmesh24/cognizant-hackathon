@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { digest } from "./evidence.mjs";
 import { startStack } from "./stack.mjs";
 
-const root = new URL("../", import.meta.url).pathname, results = [], blocked = [], CHECKS = 21, began = digest();
+const root = new URL("../", import.meta.url).pathname, results = [], blocked = [], CHECKS = 22, began = digest();
 mkdirSync(`${root}reports`, { recursive: true });
 const run = (name, command, args, counts) => new Promise((done) => {
   const from = Date.now(), child = spawn(command, args, { cwd: root, env: { ...process.env, NO_COLOR: "1", PATH: `${root}node_modules/.bin:${process.env.PATH}` } });
@@ -52,7 +52,8 @@ if (first.at(-1)) {
   await run("budgets", "node", ["tools/budgets.mjs"], lines); await new Promise((r) => setTimeout(r, 1500));
   await run("incident", "node", ["tools/incident.mjs"], lines); await new Promise((r) => setTimeout(r, 1500));
   await run("hosted-rehearsal", "node", ["tools/hosted.mjs", "local"]); await new Promise((r) => setTimeout(r, 1500));
-  await run("evals", "node", ["tools/evals.mjs"]);
+  await run("evals", "node", ["tools/evals.mjs"]); await new Promise((r) => setTimeout(r, 1500));
+  await run("domain", "node", ["tools/domain-check.mjs"], lines);
 }
 const same = began === digest(), ok = results.length + blocked.filter((b) => b.name === "infra").length === CHECKS && results.every((r) => r.ok) && same;
 if (!same) console.log("FAIL  The source changed while the checks ran, so the results do not describe one version.");

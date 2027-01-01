@@ -69,7 +69,7 @@ async function mayGrant(w: Wedding, actor: Actor): Promise<string[]> {
 }
 
 export async function authorizePage(request: Request, w: Wedding, url: URL): Promise<Response> {
-  const { actor, session } = await whoIs(request, w.db, w.site.label);
+  const { actor, session } = await whoIs(w.env, request, w.db, w.site.label);
   let ask: Ask; try { ask = await readAsk(w, url.searchParams); } catch (e) { return page("This request cannot continue", `<p>${esc((e as Error).message)}</p>`, 400); }
   const may = await mayGrant(w, actor);
   if (!session || !may.length) return page("Sign in to your wedding first", `<p>${actor.role === "guest" || actor.role === "vendor" ? "Only the couple can connect an assistant to this wedding." : `Open your wedding in another tab, signed in as one of the couple, then reload this page. You can sign in at <a href="${esc(originOf(w.env, "vow"))}/#account">Vow</a>.`}</p>`, 403);
@@ -84,7 +84,7 @@ ${offered.map((s) => `<label><input type="checkbox" name="scope" value="${s}" ch
 }
 
 export async function decide(request: Request, w: Wedding): Promise<Response> {
-  const form = new URLSearchParams((await request.text()).slice(0, 20_000)), { actor, session } = await whoIs(request, w.db, w.site.label);
+  const form = new URLSearchParams((await request.text()).slice(0, 20_000)), { actor, session } = await whoIs(w.env, request, w.db, w.site.label);
   if (!session) throw new Refusal("Sign in first.", 401);
   const ask = await readAsk(w, new URLSearchParams(form.get("q") ?? "")), may = await mayGrant(w, actor), offered = ask.scopes.filter((s) => may.includes(s));
   const ok = await checkApproval(form.get("token") ?? "", await keyFor(w.env, "approval"), { scope: `oauth:${w.db.tenant}:${session.hash}`, action: "authorize", digest: await digestOf({ ...ask, offered }, {}) }, new Date());

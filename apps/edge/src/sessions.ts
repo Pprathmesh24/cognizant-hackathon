@@ -4,8 +4,13 @@ import { type Actor, type Env, Refusal, type Role } from "./env.ts";
 import { livePass } from "./passes.ts";
 
 const HOURS = 3_600_000;
-export const cookie = (env: Env, name: string, value: string, maxAge: number) => `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${env.SCHEME === "https" ? "; Secure" : ""}`;
-export const readCookie = (request: Request, name: string) => (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;
+/**
+ * On our own domain every site is a sibling of every other, so one could set a cookie for all of them. Browsers let
+ * nobody but the host itself set a "__Host-" cookie. Elsewhere the plain names stay, so nobody is signed out.
+ */
+const named = (env: Env, name: string) => (env.APEX && env.SCHEME === "https" ? `__Host-${name}` : name);
+export const cookie = (env: Env, name: string, value: string, maxAge: number) => `${named(env, name)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${env.SCHEME === "https" ? "; Secure" : ""}`;
+export const readCookie = (env: Env, request: Request, short: string) => { const name = named(env, short); return (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) ?? null; };
 
 /** A link that signs someone in. Guests may reuse theirs; every other link works once. */
 export async function entryLink(...of: Parameters<typeof entryRow>) {
@@ -39,9 +44,9 @@ export async function enter(env: Env, db: TenantDb, label: string, token: unknow
  * It only works from a couple's session and can only name a lesser role. In a kept wedding it can
  * only show the public page, and a couple's session counts only while its account is a member.
  */
-export async function whoIs(request: Request, db: TenantDb, label: string): Promise<{ actor: Actor; operator: boolean; session?: { hash: string; token: string; created: string; expires: string } }> {
+export async function whoIs(env: Env, request: Request, db: TenantDb, label: string): Promise<{ actor: Actor; operator: boolean; session?: { hash: string; token: string; created: string; expires: string } }> {
   const nobody = { actor: { role: "public" as const, subject: null }, operator: false };
-  const token = readCookie(request, "s");
+  const token = readCookie(env, request, "s");
   if (!token) return nobody;
   const hash = await sha256(token);
   const s = await db.one<any>(`SELECT s.role, s.subject, s.account_id, s.created_at, s.expires_at, t.persistent, m.role AS member, a.name FROM sessions s JOIN tenants t ON t.id = s.tenant_id
@@ -51,7 +56,7 @@ export async function whoIs(request: Request, db: TenantDb, label: string): Prom
   if (s.role === "helper" && !(await livePass(db, s.subject))) return nobody;
   if (s.role !== "couple") return { actor: { role: s.role, subject: s.subject, kept: !!s.persistent }, operator: false, session };
   if (s.persistent && !s.member) return nobody;
-  const [role, subject] = decodeURIComponent(readCookie(request, "view") ?? "").split(":");
+  const [role, subject] = decodeURIComponent(readCookie(env, request, "view") ?? "").split(":");
   if (role === "public") return { actor: { role: "public", subject: null }, operator: true, session };
   if (!s.persistent && (role === "guest" || role === "delegate" || role === "vendor")) return { actor: { role, subject: subject ?? "" }, operator: true, session };
   return { actor: s.persistent ? { role: "couple", subject: s.name, account: s.account_id, owner: s.member === "owner", kept: true } : { role: "couple", subject: null }, operator: true, session };

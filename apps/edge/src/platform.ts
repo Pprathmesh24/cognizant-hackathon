@@ -3,7 +3,7 @@ import { BUDGET_LINES, defaultProfile, seedGuests, type WeddingProfile } from ".
 import { type PartnerKey, PARTNERS } from "../../../packages/vow/src/sites.ts";
 import type { Result } from "../../../packages/vow/src/types.ts";
 import { TenantDb } from "./db.ts";
-import { freeLabels, pickLabel, settle } from "./addresses.ts";
+import { freeLabels, madeUp, pickLabel, settle } from "./addresses.ts";
 import { type Env, originOf, Refusal } from "./env.ts";
 import { entryRow } from "./sessions.ts";
 
@@ -32,7 +32,7 @@ export async function startWedding(env: Env, args: Record<string, unknown>, acco
   if ((made!.results[0]?.count ?? 0) > 300) throw new Refusal("The demo has made enough weddings for today. Please try tomorrow.", 429);
 
   const tenant = `t_${randomToken(12)}`;
-  const wanted = `${ascii(partnerA)}-${ascii(partnerB)}-${[...crypto.getRandomValues(new Uint8Array(5))].map((b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("")}`;
+  const wanted = madeUp(ascii(partnerA), ascii(partnerB));
   const first_ = await pickLabel(env, wanted, free!.results);
   const profile: WeddingProfile = defaultProfile({ partnerA, partnerB, style });
   if (partnerA !== "Asha" || partnerB !== "Tom") profile.story = ["This is where your story goes. Tell guests how you met.", "Add the moments that matter to you.", "Then say what you hope the day will feel like."];

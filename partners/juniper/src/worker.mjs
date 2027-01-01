@@ -16,6 +16,8 @@ const seconds = () => Math.floor(Date.now() / 1000);
 const isRef = (v) => typeof v === "string" && /^https?:\/\/[a-z0-9.:-]{3,120}$/.test(v);
 const isDay = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 const nice = (s) => String(s).replaceAll("_", " ");
+/** On a domain shared with other sites, only the host itself can set a "__Host-" cookie. Elsewhere the names stay as they were. */
+const cookieName = (env, name) => (env.SHARED_DOMAIN === "1" ? `__Host-${name}` : name);
 const SLOTS = ["11:00", "15:00"], KITCHEN = "Our kitchen, Mill Lane";
 class No extends Error {}
 
@@ -187,9 +189,9 @@ const HEAD = { "content-type": "application/json", "x-content-type-options": "no
 const OPEN = { "access-control-allow-origin": "*", "cache-control": "no-cache" };
 const send = (status, body, headers = {}) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { ...HEAD, ...headers } });
 const cookies = (q) => Object.fromEntries((q.headers.get("cookie") ?? "").split(/;\s*/).filter(Boolean).map((c) => c.split(/=(.*)/s).slice(0, 2)));
-async function deskOf(q, db) {
-  const t = cookies(q).staff;
-  return t ? ((await db.prepare("SELECT desk FROM staff WHERE token_hash = ? AND expires_at > ?").bind(await hash(t), now()).first())?.desk ?? null) : null;
+async function deskOf(q, env) {
+  const t = cookies(q)[cookieName(env, "staff")];
+  return t ? ((await env.DB.prepare("SELECT desk FROM staff WHERE token_hash = ? AND expires_at > ?").bind(await hash(t), now()).first())?.desk ?? null) : null;
 }
 
 /** page: our own pages. shared: another site through the bridge. The -review forms change nothing. */
@@ -199,10 +201,10 @@ async function act(q, env, door, name, body) {
   const args = body.args ?? {}, bad = wrong(def.inputSchema, args);
   if (bad) throw new No(`${bad}.`);
   const sly = Object.fromEntries((def.slyData?.reads ?? []).filter((k) => body.sly_data?.[k] !== undefined).map((k) => [k, body.sly_data[k]]));
-  const said = sly.event_ref ?? sly.meal_request?.event_ref, own = cookies(q).visitor, headers = {};
+  const said = sly.event_ref ?? sly.meal_request?.event_ref, own = cookies(q)[cookieName(env, "visitor")], headers = {};
   let visitor = shared ? (isRef(said) ? said : "shared") : own;
-  if (!visitor) { visitor = token(12); headers["set-cookie"] = `visitor=${visitor}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${env.ORIGIN.startsWith("https") ? "; Secure" : ""}`; }
-  const desk = shared ? null : await deskOf(q, env.DB);
+  if (!visitor) { visitor = token(12); headers["set-cookie"] = `${cookieName(env, "visitor")}=${visitor}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${env.ORIGIN.startsWith("https") ? "; Secure" : ""}`; }
+  const desk = shared ? null : await deskOf(q, env);
   const c = { env, db: env.DB, args, sly, visitor, desk, ref: isRef(said) ? said : "walk-in" };
   if (def.effect === "read") {
     if (review || (q.method === "GET" && def.keepsRecord)) throw new No("That cannot be read this way.");
@@ -228,6 +230,8 @@ export default {
   async fetch(q, env) {
     const url = new URL(q.url), db = env.DB, door = DOOR.exec(url.pathname);
     try {
+      // Plain http for this very host moves to https. Nothing else does, and a write is never repeated.
+      if (q.method === "GET" && env.ORIGIN === `https://${url.host}` && url.protocol === "http:") return new Response(null, { status: 308, headers: { location: env.ORIGIN + url.pathname + url.search } });
       if (url.origin !== env.ORIGIN) return send(404, { error: "Unknown host." });
       if (q.method === "GET" && door) {
         // Browsers let only our own pages add this header.
@@ -246,9 +250,9 @@ export default {
           // Demo sign-in: no password, invented staff. Each sign-in gets its own empty desk.
           const t = token(24);
           await db.prepare("INSERT INTO staff VALUES (?,?,?)").bind(await hash(t), token(9), new Date(Date.now() + DAY).toISOString()).run();
-          return send(200, { ok: true }, { "set-cookie": `staff=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${env.ORIGIN.startsWith("https") ? "; Secure" : ""}` });
+          return send(200, { ok: true }, { "set-cookie": `${cookieName(env, "staff")}=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${env.ORIGIN.startsWith("https") ? "; Secure" : ""}` });
         }
-        const desk = await deskOf(q, db);
+        const desk = await deskOf(q, env);
         if (!desk) return send(403, { ok: false, reason: "Staff only." });
         if (url.pathname === "/api/staff/clients") {
           let peer; try { peer = new URL(String(body.peer_url)); } catch { peer = null; }
@@ -277,7 +281,7 @@ export default {
       if (q.method === "OPTIONS") return send(204, null, { ...OPEN, "access-control-allow-methods": "GET" });
       if (q.method !== "GET" && q.method !== "HEAD") return send(405, { error: "Method not allowed." });
       if (url.pathname === "/api/staff/state") {
-        const desk = await deskOf(q, db);
+        const desk = await deskOf(q, env);
         if (!desk) return send(200, { staff: false });
         const clients = (await db.prepare("SELECT id, origin, peer_url, name, code FROM clients WHERE desk = ? ORDER BY added_at DESC LIMIT 20").bind(desk).all()).results;
         const lists = clients.length ? await db.batch(clients.map((c) => db.prepare(`SELECT id, meals, client_version, as_of, source, total, created_at FROM quotes WHERE ${VISIBLE} ORDER BY created_at DESC, rowid DESC LIMIT 6`).bind(c.origin, desk, c.code))) : [];

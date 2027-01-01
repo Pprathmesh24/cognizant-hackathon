@@ -1,4 +1,5 @@
 // Plans, deploys, checks, rolls back and removes one environment on Cloudflare.
+//   node tools/release.mjs plan production --account <id>                     the same for our own domain
 //   node tools/release.mjs plan staging --account <id> --subdomain <name>     what would change, and its approval code. Contacts nobody
 //   node tools/release.mjs deploy staging ... --approve <code> --live         needs the owner's yes to that exact plan
 //   node tools/release.mjs rollback|teardown staging ... --approve <code> --live
@@ -7,7 +8,9 @@ import { spawn } from "node:child_process";
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { digest } from "./evidence.mjs";
-import { hosting, root } from "./hosting.mjs";
+import dns from "node:dns";
+import tls from "node:tls";
+import { badRoute, ENVIRONMENTS, hosting, root } from "./hosting.mjs";
 
 const sha = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 export class Stopped extends Error {}
@@ -22,14 +25,17 @@ export function plan(what, { env, account, subdomain, state = null, source = dig
   if (!["deploy", "rollback", "teardown"].includes(what)) throw new Error(`There is no "${what}". Choose plan, deploy, rollback or teardown.`);
   const h = hosting({ env, subdomain, ids: state?.ids });
   const files = [...migrations("apps/edge/migrations"), ...migrations("partners/juniper/migrations")], fresh = files.filter((f) => !state?.migrations?.includes(f.name));
+  const routes = h.configs.flatMap((c) => (c.routes ?? []).map((r) => `${r.pattern} to ${c.name}`)), wrong = h.configs.flatMap((c) => c.routes ?? []).map((r) => [r.pattern, badRoute(r)]).find(([, why]) => why);
+  if (wrong) throw new Error(`Cloudflare would refuse the route ${wrong[0]}: ${wrong[1]}.`);
   const body = {
     action: what, environment: env, account, source,
-    changes: what === "deploy" ? { workers: h.names.map((n) => `${state?.versions?.[n] ? "update" : "create"} ${n}`), databases: Object.values(h.databases).map((d) => `${state ? "migrate" : "create"} ${d}`), migrations: fresh.map((f) => f.name), secrets: state ? "keep" : "make new ones, in memory only", timers: h.configs.flatMap((c) => c.triggers.crons.map((t) => `${c.name}: ${t}`)) }
-      : what === "rollback" ? { workers: Object.entries(state?.previous ?? {}).map(([n, v]) => `${n} back to ${v}`), databases: "left as they are" }
-      : { workers: (state ? Object.keys(state.versions) : []).map((n) => `delete ${n}`), databases: state ? Object.values(h.databases).map((d) => `delete ${d} and all data in it`) : [] },
-    exposure: what === "deploy" ? { public_addresses: Object.values(h.hosts), and_a_pool_of: h.names.filter((n) => /site-\d/.test(n)).length, data: "invented guests and businesses only", default_model: "off", bookings_and_mail: "simulated; nothing is sent" } : "none added",
+    changes: what === "deploy" ? { workers: h.names.map((n) => `${state?.versions?.[n] ? "update" : "create"} ${n}`), databases: Object.values(h.databases).map((d) => `${state ? "migrate" : "create"} ${d}`), migrations: fresh.map((f) => f.name), secrets: state ? "keep" : "make new ones, in memory only", timers: h.configs.flatMap((c) => c.triggers.crons.map((t) => `${c.name}: ${t}`)), ...(h.domain ? { routes } : {}) }
+      : what === "rollback" ? { workers: Object.entries(state?.previous ?? {}).map(([n, v]) => `${n} back to ${v}`), databases: "left as they are", ...(h.domain ? { routes: "left as they are" } : {}) }
+      : { workers: (state ? Object.keys(state.versions) : []).map((n) => `delete ${n}`), databases: state ? Object.values(h.databases).map((d) => `delete ${d} and all data in it`) : [], ...(h.domain ? { routes: routes.map((r) => `remove ${r}`) } : {}) },
+    ...(h.domain ? { domain: { name: h.domain, records_the_owner_adds_first: h.records.map((r) => `${r.type} ${r.name} ${r.content}, proxied (${r.covers})`), this_tool_changes_dns: false, certificate: "the free Universal certificate covers the bare domain and one level below it", other_copy: "staging keeps its own addresses, Workers and databases, and is not touched" } } : {}),
+    exposure: what === "deploy" ? { public_addresses: Object.values(h.hosts), ...(h.domain ? { and_any_address: `https://NAME.${h.domain}, one for each wedding and each extra site` } : { and_a_pool_of: h.names.filter((n) => /site-\d/.test(n)).length }), data: "invented guests and businesses only", default_model: "off", bookings_and_mail: "simulated; nothing is sent" } : "none added",
     cost: "$0 on the Workers Free plan. When a free limit is reached Cloudflare refuses requests; it does not bill",
-    undo: what === "deploy" ? (removing(fresh).length && state ? `code goes back with "rollback", but these migrations remove something, so the database must also be restored by Time Travel: ${removing(fresh).join(", ")}` : `"rollback" puts the earlier version back; "teardown" removes everything listed here`) : what === "rollback" ? "deploy again" : "cannot be undone; deploy again for an empty copy",
+    undo: what === "deploy" ? (removing(fresh).length && state ? `code goes back with "rollback", but these migrations remove something, so the database must also be restored by Time Travel: ${removing(fresh).join(", ")}` : `"rollback" puts the earlier version back; "teardown" removes everything listed here${h.domain ? ". To take the domain off the air at once, the owner deletes its two records" : ""}`) : what === "rollback" ? "deploy again" : "cannot be undone; deploy again for an empty copy",
   };
   return { ...body, approval: sha(body).slice(0, 16), h };
 }
@@ -49,8 +55,8 @@ const store = (env, dir) => ({ file: `${dir}/${env}.json`, read() { return exist
 /**
  * @param {{ env: string, account: string, subdomain: string, approve?: string, run: Function, smoke?: Function, gate?: Function, log?: Function, dir?: string, source?: string }} o
  */
-export async function act(what, { env, account, subdomain, approve, run, smoke, gate = releaseGate, log = console.log, dir = `${root}.release`, source }) {
-  if (!/^[0-9a-f]{32}$/.test(account ?? "") || !/^[a-z0-9-]{1,63}$/.test(subdomain ?? "")) throw new Stopped("Give the account id and its workers.dev name.");
+export async function act(what, { env, account, subdomain, approve, run, smoke, ready: names = domainReady, gate = releaseGate, log = console.log, dir = `${root}.release`, source }) {
+  if (!/^[0-9a-f]{32}$/.test(account ?? "") || (!ENVIRONMENTS[env]?.domain && !/^[a-z0-9-]{1,63}$/.test(subdomain ?? ""))) throw new Stopped("Give the account id, and for staging its workers.dev name.");
   const s = store(env, dir), state = s.read();
   if (state && state.account !== account) throw new Stopped("This environment was deployed to another account.");
   const p = plan(what, { env, account, subdomain, state, ...(source ? { source } : {}) }), { h } = p;
@@ -73,6 +79,7 @@ export async function act(what, { env, account, subdomain, approve, run, smoke, 
   }
 
   const ready = gate(p.source); if (!ready.ok) throw new Stopped(`Not releasable: ${ready.why}`);
+  const there = await names(h); if (!there.ok) throw new Stopped(`The domain is not ready: ${there.why}. Nothing was changed.`);
   const next = state ?? { env, account, subdomain, ids: {}, versions: {}, migrations: [], bookmarks: {} }, unfinished = !state || state.status === "incomplete", before = {};
   if (!state) {
     // A name that is already taken belongs to someone's other project.
@@ -109,6 +116,21 @@ export async function act(what, { env, account, subdomain, approve, run, smoke, 
   s.write({ ...next, previous: before, source: p.source, status: "live", at: new Date().toISOString() });
   return { ok: true, status: "live", hosts: h.hosts };
 }
+
+/**
+ * Before anything is changed on a domain: do its records exist and lead to Cloudflare, and is there a certificate for
+ * the bare domain and for any name below it? It only asks, from outside, what any visitor's browser would.
+ */
+export async function domainReady(h, { resolve = lookup, hello = handshake } = {}) {
+  if (!h.domain) return { ok: true };
+  const any = `check-${randomBytes(4).toString("hex")}.${h.domain}`, missing = [];
+  for (const [i, host] of [h.domain, any].entries()) if (!(await resolve(host))) { const r = h.records[i]; missing.push(`${r.type} ${r.name} ${r.content}, proxied`); }
+  if (missing.length) return { ok: false, why: `${h.domain} still needs: ${missing.join("; ")}` };
+  for (const host of [h.domain, any]) if (!(await hello(host))) return { ok: false, why: `no valid certificate yet for ${host === any ? `*.${h.domain}` : host}. Cloudflare issues it by itself; try again later` };
+  return { ok: true };
+}
+const lookup = async (host) => (await Promise.all([4, 6].map((f) => new Promise((d) => dns.lookup(host, { family: f }, (e, a) => d(e ? null : a)))))).some(Boolean);
+const handshake = (host) => new Promise((done) => { const s = tls.connect({ host, port: 443, servername: host, timeout: 8000 }, () => { done(s.authorized); s.end(); }); s.on("error", () => done(false)); s.on("timeout", () => { done(false); s.destroy(); }); });
 
 /** A release needs a full passing check of this exact source, with no permission violation in the evaluations. */
 export function releaseGate(source) {

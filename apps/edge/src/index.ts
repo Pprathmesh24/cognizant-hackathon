@@ -20,7 +20,7 @@ import { budgetsFor } from "../../../packages/vow/src/tasks.ts";
 import { approveService, checkService, connection, discoverService, draftService, removeService, siteOf, visited } from "./services.ts";
 import { enter, entryLink, readCookie, renew, signOutCookies, viewCookie, whoIs } from "./sessions.ts";
 import { viewState } from "./view.ts";
-import { compile, findSite, type Target } from "./target.ts";
+import { compile, findSite, movedTo, type Target } from "./target.ts";
 import { budgetPreview, budgetSync, matchTasting, setFolder, tastingToCalendars, uploadFile } from "./workspace.ts";
 import { checkFeeds, decideChange, receiveNotice } from "./watch.ts";
 import { activateSite, approveProposal, removeHelper, saveProposal, type Wedding } from "./wedding.ts";
@@ -39,6 +39,9 @@ export default {
   async fetch(request: Request, given: Env, later: ExecutionContext): Promise<Response> {
     const url = new URL(request.url), { env, done } = meter({ ...given, LATER: (p) => later.waitUntil(p) }, `${request.method} ${url.pathname}`);
     try {
+      const moved = movedTo(url, env);
+      // Only reading moves on. A write sent to the wrong place, or without encryption, is refused and never repeated.
+      if (moved) return request.method === "GET" || request.method === "HEAD" ? new Response(null, { status: 308, headers: { location: moved, "cache-control": "no-store" } }) : json({ ok: false, reason: "Use this site's https address." }, { status: 403 });
       const target = await findSite(url, env);
       if (!target) return json({ error: "No such site." }, { status: 404, headers: PUBLIC });
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...PUBLIC, "access-control-allow-methods": "GET" } });
@@ -66,7 +69,7 @@ export default {
       // Every write must come from a page on this same origin. Browsers always send Origin on a POST.
       if (request.headers.get("origin") !== url.origin) return json({ ok: false, reason: "Requests must come from this site." }, { status: 403 });
       if (url.pathname === "/llm/v1/chat/completions") return await modelProxy(request, env, target);
-      if (url.pathname === "/api/drive/upload" && target.kind === "tenant") return json(await uploadFile(target.w, (await whoIs(request, target.w.db, target.w.site.label)).actor, request));
+      if (url.pathname === "/api/drive/upload" && target.kind === "tenant") return json(await uploadFile(target.w, (await whoIs(target.w.env, request, target.w.db, target.w.site.label)).actor, request));
       if (url.pathname === "/oauth/decide" && target.kind === "tenant") return await decide(request, target.w);
       return await post(request, url, env, target);
     } catch (error) {
@@ -110,7 +113,7 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
     return forwardGoogle(env, url, /^[a-z0-9-]{3,63}$/.test(label) && (await findSite(new URL(originOf(env, label)), env))?.kind === "tenant");
   }
   if (path === "/connect/google/finish" && target.kind === "tenant") {
-    const { actor, session } = await whoIs(request, target.w.db, target.w.site.label), home = new URL("/", url);
+    const { actor, session } = await whoIs(target.w.env, request, target.w.db, target.w.site.label), home = new URL("/", url);
     let problem = ""; try { problem = await finishGoogle(target.w, actor, session?.hash ?? null, url.searchParams); } catch (e) { if (!(e instanceof Refusal)) throw e; problem = e.message; }
     // The one-time code must not stay in the address bar or the history.
     home.hash = problem ? `connect=${encodeURIComponent(problem)}` : "connect=ok";
@@ -122,15 +125,15 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
     const { body, cookies } = await state(request, env, target);
     return json({ ...(body as object), budgets: budgetsFor(readBudgets(env.MODEL_BUDGETS), String((body as { role?: string }).role ?? "")) }, { cookies });
   }
-  if (path === "/api/answer" && target.kind === "tenant" && target.w.site.kind === "wedding") return json(await answerNow(target.w, (await whoIs(request, target.w.db, target.w.site.label)).actor, url.searchParams), { headers: { "cache-control": "no-store" } });
+  if (path === "/api/answer" && target.kind === "tenant" && target.w.site.kind === "wedding") return json(await answerNow(target.w, (await whoIs(target.w.env, request, target.w.db, target.w.site.label)).actor, url.searchParams), { headers: { "cache-control": "no-store" } });
   if ((path === "/api/memory" || path === "/api/memory/export") && target.kind === "tenant") {
-    const { actor } = await whoIs(request, target.w.db, target.w.site.label);
+    const { actor } = await whoIs(target.w.env, request, target.w.db, target.w.site.label);
     if (actor.role !== "couple") throw new Refusal("Only the couple can see this.");
     return json(await (path === "/api/memory" ? remembered(target.w) : exportAll(target.w)));
   }
   if (path === "/api/service/compare" && target.kind === "tenant" && target.w.site.kind === "wedding") {
     // The same compiler, without and with this service: what the approval really changed.
-    if ((await whoIs(request, target.w.db, target.w.site.label)).actor.role !== "couple") throw new Refusal("Only the couple can see this.");
+    if ((await whoIs(target.w.env, request, target.w.db, target.w.site.label)).actor.role !== "couple") throw new Refusal("Only the couple can see this.");
     const c = await connection(target.w, url.searchParams.get("id"), "mcp");
     return json({ ok: true, active: c.status === "active", before: (await target.w.compile(target.w.site, undefined, c.id)).network, after: c.blueprint ? (await target.w.compile(target.w.site, [{ id: c.id, contract: JSON.parse((c.status === "active" ? c.contract : c.offered)!), blueprint: JSON.parse(c.blueprint), site: siteOf(c) }])).network : null });
   }
@@ -148,6 +151,7 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
     "default-src 'self'", `connect-src ${bridge ? "'self'" : connect}`, `frame-src ${bridge ? "'none'" : frames}`, "script-src 'self'", "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:", "object-src 'none'", "base-uri 'none'", "form-action 'self'", `frame-ancestors ${bridge ? "*" : "'none'"}`,
   ].join("; "));
+  if (env.APEX && env.SCHEME === "https") response.headers.set("strict-transport-security", "max-age=2592000");
   response.headers.set("referrer-policy", "no-referrer");
   response.headers.set("x-content-type-options", "nosniff");
   response.headers.set("cache-control", "no-cache");
@@ -156,8 +160,8 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
 
 async function state(request: Request, env: Env, target: Target): Promise<{ body: unknown; cookies?: string[] }> {
   if (target.kind === "tenant") {
-    const who = await whoIs(request, target.w.db, target.w.site.label);
-    return { body: await viewState(target.w, who.actor, who.operator), cookies: who.session && who.actor.role !== "helper" ? await renew(env, target.w.db, who.session) : who.session || !readCookie(request, "s") ? [] : signOutCookies(env) };
+    const who = await whoIs(target.w.env, request, target.w.db, target.w.site.label);
+    return { body: await viewState(target.w, who.actor, who.operator), cookies: who.session && who.actor.role !== "helper" ? await renew(env, target.w.db, who.session) : who.session || !readCookie(env, request, "s") ? [] : signOutCookies(env) };
   }
   if (target.kind === "vow") {
     const { me, cookies } = await whoIsAccount(request, env);
@@ -186,7 +190,7 @@ async function tenantPost(request: Request, url: URL, env: Env, w: Wedding, body
     const { actor, cookies } = await enter(env, db, site.label, body.token);
     return json({ ok: true, role: actor.role }, { cookies });
   }
-  const { actor, operator, session } = await whoIs(request, db, site.label);
+  const { actor, operator, session } = await whoIs(env, request, db, site.label);
   if (url.pathname === "/api/leave") {
     if (session) await db.run("DELETE FROM sessions WHERE tenant_id = ?1 AND token_hash = ?2", session.hash);
     return json({ ok: true }, { cookies: signOutCookies(env) });

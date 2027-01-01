@@ -19,7 +19,7 @@ import { anyPass, getPickupSheet, reportPickup, reviewPickup } from "./passes.ts
 import { draftService, servicesView } from "./services.ts";
 import { saveTasting } from "./workspace.ts";
 import { type Actor, type Env, originOf, Refusal } from "./env.ts";
-import { pickLabel, settle } from "./addresses.ts";
+import { madeUp, pickLabel, settle } from "./addresses.ts";
 
 export interface SiteRow { label: string; tenant_id: string; kind: "wedding" | "service"; parent_label: string | null; depth: number; status: string; version: number; blueprint: string | null; blueprint_hash: string | null; /** When this wedding began, and whether the couple has closed it for now. */ since?: string; paused_at?: string | null }
 export interface WeddingRow { label: string; profile: WeddingProfile; rsvp_version: number; rsvp_changed_at: string; internal: Blueprint | null; internal_hash: string | null }
@@ -515,7 +515,7 @@ export async function approveProposal(w: Wedding, id: string, hash: string): Pro
   const truth = card && groundTruth(card, await w.facts(), (await w.row()).profile, w.site.depth, (await w.services()).length);
   if (!truth || JSON.stringify(truth.facts) !== JSON.stringify(bp.evidence.facts) || truth.constraints.travel_budget !== bp.constraints.find((c) => c.key === "travel_budget")?.value) throw new Refusal("Replies or choices have changed since this was drafted. Ask for a new draft.", 409);
   // Found before anything is decided, so a full house leaves the proposal waiting.
-  const label = bp.placement === "internal" ? "" : await pickLabel(w.env, `${bp.slug}-${(await w.row()).label}`.slice(0, 63));
+  const label = bp.placement === "internal" ? "" : await pickLabel(w.env, madeUp(bp.slug, (await w.row()).label.replace(/-[a-z0-9]{5,7}$/, "")));
   const claimed = await w.db.run("UPDATE proposals SET status = 'approved', decided_at = ?3 WHERE tenant_id = ?1 AND id = ?2 AND status = 'waiting'", id, now);
   if (!claimed) throw new Refusal("This proposal was already decided.", 409);
 

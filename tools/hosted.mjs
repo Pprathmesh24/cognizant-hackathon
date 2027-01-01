@@ -1,6 +1,7 @@
 // Grades a running copy from outside, the same way locally and on public HTTPS.
 //   node tools/hosted.mjs local                                    against a fresh local stack (started here)
 //   node tools/hosted.mjs staging --subdomain <name>               against public staging, once it exists
+//   node tools/hosted.mjs production                                against our own domain, once it is deployed
 //   add --checker for the official checker, and --tail for Cloudflare's own processor times (needs the owner's Wrangler sign-in)
 // Everything it creates is invented, and the wedding it makes is deleted at the end. No real model is asked: the page's
 // calls to a provider are answered here by the scripted fixture, which also proves where a visitor's key goes.
@@ -84,12 +85,22 @@ export function readTail(text) {
 async function grade(hosts, results, { local, listen, checker }) {
   const check = async (name, act) => { const from = Date.now(); try { const more = await act(); results.push({ name, ok: true, ms: Date.now() - from, ...(more ? { detail: more } : {}) }); } catch (e) { results.push({ name, ok: false, ms: Date.now() - from, why: e.message.split("\n")[0].slice(0, 300) }); } const r = results.at(-1); console.log(`${r.ok ? "PASS" : "FAIL"}  ${name}${r.ok ? "" : `: ${r.why}`}`); };
   await check("every site is up, private and joined together", async () => { const r = await smoke(hosts); must(r.ok, r.why); });
-  const w = await start(hosts); await listen(new URL(w.origin).hostname.split(".")[0]); const site = new Client(w.origin), jun = new Client(hosts.juniper);
+  const w = await start(hosts); await listen(w.origin); const site = new Client(w.origin), jun = new Client(hosts.juniper);
   await check("the wedding's MCP address needs a grant, and says where to ask", async () => {
     const r = await fetch(`${w.origin}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }); must(r.status === 401, `Answered ${r.status}`);
     const where = /resource_metadata="([^"]+)"/.exec(r.headers.get("www-authenticate") ?? "")?.[1]; must(where?.startsWith(w.origin), "No discovery address"); must((await (await fetch(where)).json()).resource === `${w.origin}/mcp`, "Discovery names another resource");
   });
   await check("an independent MCP program connects after the couple agrees, reads this wedding only, and stops when revoked", () => assistant(w, local));
+  await check("a business's own server tells the wedding about a change, and the couple sees it", async () => {
+    // Server to server between two of our addresses. On one domain this works only if Cloudflare treats it as a public request.
+    const ask = await w.couple.act("prepare_event_request"), q = await new Client(hosts.venue).shared("quote_venue", {}, { ...ask.sly_data, event_ref: w.origin }); must(q.ok, `No quote: ${q.reason}`);
+    must((await w.couple.act("save_partner_answers", {}, q.sly_data)).ok, "The quote was not saved"); must((await new Client(hosts.venue).post("/api/office/hours", { code: q.quote_id, closes: "21:00" })).ok, "The venue could not change its hours");
+    for (let i = 0; i < 20 && !(await w.couple.state()).changes.length; i++) await new Promise((r) => setTimeout(r, 500)); must((await w.couple.state()).changes.length, "The wedding never heard");
+  });
+  await check("one site cannot write to another, or read its private page", async () => {
+    for (const from of [hosts.juniper, hosts.vow, hosts.rooms]) must((await w.couple.post("/api/leave", {}, from)).status === 403, `A write from ${from} was accepted`);
+    const r = await fetch(`${w.origin}/api/state`, { headers: { origin: hosts.juniper } }); must(!r.headers.get("access-control-allow-origin"), "Another site could read the page's data");
+  });
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? "chrome" }), key = `sk-or-v1-test-only-${"0".repeat(12)}`, carried = new Set(), asked = [];
   const visitor = async (cookiesOf) => {
     const context = await browser.newContext(); context.setDefaultTimeout(20_000); if (cookiesOf) await context.addCookies([...cookiesOf.cookies].map(([name, value]) => ({ name, value, url: cookiesOf.base })));
@@ -135,12 +146,14 @@ async function grade(hosts, results, { local, listen, checker }) {
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const where = process.argv[2] ?? "local", i = process.argv.indexOf("--subdomain"), subdomain = i > 0 ? process.argv[i + 1] : null, results = []; let stop = () => {};
-  if (where !== "local" && !subdomain) { console.error("Give --subdomain, the account's workers.dev name."); process.exit(2); }
+  if (where === "staging" && !subdomain) { console.error("Give --subdomain, the account's workers.dev name."); process.exit(2); }
   if (where === "local" && process.argv.includes("--checker")) { console.error("Here the official checker needs plain localhost addresses: use npm run conformance."); process.exit(2); }
   const hosts = where === "local" ? LOCAL : hosting({ env: where, subdomain }).hosts, pending = [];
   if (where === "local") ({ stop } = await (await import("./stack.mjs")).startStack({ fresh: true }));
   // Cloudflare's own times, from the Workers that do the work: Vow, the caterer, one business, and the wedding's own.
-  const live = process.argv.includes("--tail") && where !== "local", tails = new Map(), listen = async (name) => {
+  const live = process.argv.includes("--tail") && where !== "local", tails = new Map(), listen = async (at) => {
+    // On our own domain one Worker answers for every wedding. On staging each address is a Worker with the same name.
+    const name = !at.startsWith("https:") ? at : hosting({ env: where, subdomain }).domain ? "vow" : new URL(at).hostname.split(".")[0];
     if (!live || tails.has(name)) return; const t = { heard: "", child: spawn(`${root}node_modules/.bin/wrangler`, ["tail", name, "--format", "json"], { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } }) };
     t.child.stdout.on("data", (d) => (t.heard += d)); tails.set(name, t); await new Promise((r) => setTimeout(r, 4000));
   };
