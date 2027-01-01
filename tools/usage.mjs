@@ -35,7 +35,8 @@ async function profile(name, times, act) {
   }
   cpu.push({ request: name, times, cpu_ms_each: Math.round(p.samples.reduce((n, s, i) => n + (idle.has(s) ? 0 : p.timeDeltas[i]), 0) / times / 10) / 100 });
 }
-const round = () => fetch("http://vow.localhost:8787/__scheduled?cron=*/15+*+*+*+*");
+// At noon, because the last round before 04:00 UTC only clears old records.
+const round = () => fetch(`http://vow.localhost:8787/cdn-cgi/handler/scheduled?cron=*/15+*+*+*+*&time=${Date.parse("2027-01-01T12:00:00Z")}`);
 let browser; const late = setTimeout(() => { console.error("Stopped: this took over 80 seconds."); stop(); process.exit(1); }, 80_000);
 try {
   const w = await measure("Start a wedding and read it", () => newWedding("Ida", "Lou")), { couple, origin } = w;

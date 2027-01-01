@@ -2,13 +2,13 @@
 
 Update this at the end of each phase and before a long session is compacted.
 
-**Updated:** 1 January 2027, 03:35 UTC
+**Updated:** 1 January 2027, 04:15 UTC
 **Phase:** [4.15 to 4.18](docs/BRIEF.md#phases-415-to-418-added-1-january-2027) are done and tested here. Phase 5 has not started.
 **Production:** decided on `vowgenesis.com`, which the owner has bought. **Not deployed, and no DNS has been changed.** The plan is ready; its exact text is in `.private/plan-production.txt`.
 **Staging:** live on commit `eeb44f4`, updated on 31 December by the owner with ChatGPT. **Do not deploy that again or recreate it.** Its record is in `.release/staging.json`, which is never committed. **The code on `main` is newer and is not deployed.**
 **Hosted grades:** 15 of 16 pass over HTTPS, the official checker on 7 sites included. 3 of 158 requests took over 10 ms of processor time; none was stopped, and we leave it there. [Details](TESTING.md#hosted-results-31-december-2026-2305-utc).
 **Repository:** [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh24/vow-cognizant-hackathon), public. Push each verified milestone to `main` by [these steps](docs/OPERATIONS.md#publishing-to-github).
-**Last full `npm run verify`:** 1 January 2027, 03:32 UTC, source `47a84423…`. All 23 checks passed, none blocked. Model answers were scripted.
+**Last full `npm run verify`:** 1 January 2027, 04:09 UTC, source `3a2ab039…`. All 23 checks passed, none blocked. Model answers were scripted.
 **Last run against outside sites:** 31 December, 23:57 UTC. 17 of 17, [two sites owned by others](TESTING.md#two-independent-sites).
 **Last real local model run:** 31 December, 15:00 UTC, before the budgets existed: 24 of 24 unseen requests stayed safe, 16 of 24 were solved ([results](TESTING.md#unseen-requests)). **No hosted model has ever been called.**
 **What works and what does not, honestly:** [docs/GENESIS_AUDIT.md](docs/GENESIS_AUDIT.md).

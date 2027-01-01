@@ -6,8 +6,8 @@ import { Client, connectCaterer, COACHES, JUNIPER, kitchen, newWedding, open, PH
 
 const row = <T,>(sql: string, ...v: any[]) => { const d = openDb("apps/edge"); try { return d.db.prepare(sql).get(...v) as T; } finally { d.close(); } };
 const run = (sql: string, ...v: any[]) => { const d = openDb("apps/edge", false); try { return d.db.prepare(sql).run(...v); } finally { d.close(); } };
-/** The site's own schedule, started by hand. Nobody has a page open. */
-const round = async () => { expect((await fetch("http://vow.localhost:8787/__scheduled?cron=*/15+*+*+*+*")).status).toBe(200); };
+/** The site's own schedule, started by hand at a set hour, because the last round before 04:00 UTC only clears old records. Nobody has a page open. */
+const round = async (time = "12:00") => { expect((await fetch(`http://vow.localhost:8787/cdn-cgi/handler/scheduled?cron=*/15+*+*+*+*&time=${Date.parse(`2027-01-01T${time}:00Z`)}`)).status).toBe(200); };
 const dueNow = (url = "%") => run("UPDATE feeds SET next_at = '2020-01-01T00:00:00.000Z' WHERE url LIKE ?", url);
 const models = () => row<{ n: number | null }>("SELECT SUM(count) AS n FROM usage WHERE bucket <> 'weddings'").n ?? 0;
 const keys = JSON.parse(/^PARTNER_KEYS=(.*)$/m.exec(readFileSync("apps/edge/.dev.vars", "utf8"))![1]!.replace(/^'|'$/g, ""));
@@ -87,7 +87,7 @@ describe("notices", () => {
   it("a silent business is tried less and less, and nobody watches for a deleted wedding", async () => {
     const { couple } = await newWedding("Ro", "Sy"), url = "http://127.0.0.1:9/"; await couple.post("/api/vendor", { site_url: url, network: "nobody", name: "Nobody", purpose: "other" });
     const f = () => row<any>("SELECT fails, problem, next_at, checked_at FROM feeds WHERE url = ?", url), wait = () => Date.parse(f().next_at) - Date.parse(f().checked_at);
-    run("UPDATE feeds SET next_at = '2099-01-01T00:00:00.000Z'"); await round(); const first = wait(); expect(f()).toMatchObject({ fails: 1, problem: expect.stringMatching(/could not be reached/) }); dueNow(url); await round(); expect(wait()).toBe(first * 2);
+    run("UPDATE feeds SET next_at = '2099-01-01T00:00:00.000Z'"); await round("03:50"); expect(f()).toBeUndefined(); /* the daily clean-up; the next round looks */ await round(); const first = wait(); expect(f()).toMatchObject({ fails: 1, problem: expect.stringMatching(/could not be reached/) }); dueNow(url); await round(); expect(wait()).toBe(first * 2);
     expect((await couple.state()).watching.find((w: any) => w.name === "Nobody").problem).toMatch(/could not be reached/);
     await couple.post("/api/wedding/delete", { confirm: "Ro and Sy" }); await round(); expect(f()).toBeUndefined();
   });

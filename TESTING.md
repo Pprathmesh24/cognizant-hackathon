@@ -57,9 +57,9 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
 
-## Results, 1 January 2027, 03:32 UTC (phases 4.15 to 4.18)
+## Results, 1 January 2027, 04:09 UTC (phases 4.15 to 4.18)
 
-`npm run verify`, source `47a84423…`. **All 23 checks passed, none blocked.** Model answers were scripted or played from the providers' documentation. Nothing was deployed, no DNS was changed and nothing was spent.
+`npm run verify`, source `3a2ab039…`. **All 23 checks passed, none blocked.** Model answers were scripted or played from the providers' documentation. Nothing was deployed, no DNS was changed and nothing was spent.
 
 | Check | Result | Kind |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ What the new tests prove:
 
 **What this does not show.** The fixture follows fixed rules, so 31 of 50 says nothing about AI quality. No conversation in the 50 needed room made, so that is proven only by its own tests.
 
-**Faults found on the way.** An extra site's address used to follow from the wedding's, so a test could work it out. Now it cannot, and the test reads it from the answer. The official runtime refuses any tool answer over 64 KB, which our first long-answer test did not expect.
+**Faults found on the way.** An extra site's address used to follow from the wedding's, so a test could work it out. Now it cannot, and the test reads it from the answer. The official runtime refuses any tool answer over 64 KB, which our first long-answer test did not expect. On GitHub, two tests of the timer failed once: between 03:45 and 04:00 UTC the timer clears old records instead of looking for changes, as designed. The tests now set the hour, and one checks that clean-up.
 
 ## Results, 31 December 2026, 23:55 UTC (phases 4.10 to 4.14)
 
