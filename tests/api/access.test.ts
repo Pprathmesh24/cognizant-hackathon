@@ -117,12 +117,13 @@ describe("approval", () => {
     expect(await couple.post("/api/suggestion", { keys: ["stay", "arrivals"], choice: "explore", placement: "external" })).toMatchObject({ ok: true });
     const drafted = await couple.post("/api/draft"); expect(drafted, JSON.stringify(drafted)).toMatchObject({ ok: true });
     const { proposal } = await couple.state();
-    const label = `${proposal.blueprint.slug}-${new URL(origin).hostname.split(".")[0]}`;
-    const url = `http://${label}.localhost:8787`;
-    expect((await fetch(`${url}/agent-manifest.json`)).status).toBe(404);
+    expect((await couple.state()).proposal.site_label ?? null).toBeNull(); // nothing has an address yet
     expect(await couple.post("/api/proposal/approve", { id: proposal.id, hash: "0".repeat(64) })).toMatchObject({ status: 409 });
     const both = await Promise.all([1, 2].map(() => couple.post("/api/proposal/approve", { id: proposal.id, hash: proposal.hash })));
-    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    const made = both.filter((r) => r.ok); expect(made).toHaveLength(1);
+    const { label, url } = made[0]; // the server chooses the address, with an ending nobody can guess
+    expect(label).toMatch(new RegExp(`^${proposal.blueprint.slug}-.+-[a-z0-9]{7}$`));
+    expect(url).not.toContain(new URL(origin).hostname.split(".")[0]);
     expect((await fetch(`${url}/agent-manifest.json`)).status).toBe(200);
     expect(JSON.stringify(await couple.get("/wedding.network.json"))).not.toContain(url); // staged, not linked
     expect(await couple.post("/api/site/activate", { label, passed: true })).toMatchObject({ ok: true });

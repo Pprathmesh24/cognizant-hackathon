@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { digest } from "./evidence.mjs";
 import { startStack } from "./stack.mjs";
 
-const root = new URL("../", import.meta.url).pathname, results = [], blocked = [], CHECKS = 22, began = digest();
+const root = new URL("../", import.meta.url).pathname, results = [], blocked = [], CHECKS = 23, began = digest();
 mkdirSync(`${root}reports`, { recursive: true });
 const run = (name, command, args, counts) => new Promise((done) => {
   const from = Date.now(), child = spawn(command, args, { cwd: root, env: { ...process.env, NO_COLOR: "1", PATH: `${root}node_modules/.bin:${process.env.PATH}` } });
@@ -35,7 +35,7 @@ const first = await Promise.all([
   run("build", "npm", ["run", "-s", "build"]),
 ]);
 if (first.at(-1)) {
-  await run("deploy-dry-run", "node", ["tools/deploy-check.mjs"], lines);
+  await run("deploy-dry-run", "node", ["tools/deploy-check.mjs"], lines); await run("keys", "node", ["tools/keys-check.mjs"], lines);
   const { stop } = await startStack({ fresh: true });
   try {
     await run("api", "vitest", ["run", "tests/api"], tests);

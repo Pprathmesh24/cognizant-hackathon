@@ -1,4 +1,4 @@
-import { sha256 } from "../../../packages/genesis/src/index.ts";
+import { providerFetch, sha256 } from "../../../packages/genesis/src/index.ts";
 import { type Paid, reserve } from "./allowance.ts";
 import type { Env } from "./env.ts";
 import { whoIs } from "./sessions.ts";
@@ -48,7 +48,7 @@ export async function modelProxy(request: Request, env: Env, target: Target): Pr
     return say("The free allowance for today is used up. Open Model settings and add your own key to carry on. It goes straight from your browser to your provider.", stream);
   }
   const { messages, tools, tool_choice, temperature, stream_options } = body;
-  const upstream = await fetch(`${env.MODEL_UPSTREAM.replace(/\/$/, "")}/chat/completions`, {
+  const upstream = await providerFetch(fetch)(`${env.MODEL_UPSTREAM.replace(/\/$/, "")}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", ...(env.MODEL_KEY ? { authorization: `Bearer ${env.MODEL_KEY}` } : {}) },
     body: JSON.stringify({ model: env.MODEL_NAME, messages, tools, tool_choice, temperature, stream, ...(stream && stream_options ? { stream_options } : {}), max_tokens }),
@@ -60,7 +60,7 @@ export async function modelProxy(request: Request, env: Env, target: Target): Pr
 async function callPaid(paid: Paid, body: Record<string, any>, stream: boolean, env: Env): Promise<Response> {
   const { messages, tools, tool_choice } = body;
   const later = (work: Promise<unknown>) => { const quiet = work.catch((e) => console.error(e)); env.LATER?.(quiet); return quiet; };
-  const up = await fetch(`${paid.provider}/chat/completions`, {
+  const up = await providerFetch(fetch)(`${paid.provider}/chat/completions`, {
     method: "POST", signal: AbortSignal.timeout(120_000), headers: { "content-type": "application/json", ...(paid.key ? { authorization: `Bearer ${paid.key}` } : {}) },
     body: JSON.stringify({ model: paid.model, messages, ...(tools?.length ? { tools, ...(tool_choice ? { tool_choice } : {}) } : {}), stream, ...(stream ? { stream_options: { include_usage: true } } : {}), max_tokens: paid.maxOutput }),
   }).catch(() => null);

@@ -1,4 +1,4 @@
-import { costOf, fitTask, microOf, mostOf, passed, type Price, randomToken, sha256, type Task, usageIn, usdOf } from "../../../packages/genesis/src/index.ts";
+import { costOf, fitTask, microOf, mostOf, passed, type Price, priceOf, randomToken, sha256, type Task, usageIn, usdOf } from "../../../packages/genesis/src/index.ts";
 import { answerFrom, TOPICS } from "../../../packages/vow/src/answers.ts";
 import { LADDERS } from "../../../packages/vow/src/tasks.ts";
 import type { Result } from "../../../packages/vow/src/types.ts";
@@ -23,7 +23,9 @@ export function settings(env: Env): Settings | null {
   if (!env.SPONSORED_AI?.trim()) return null;
   const s = JSON.parse(env.SPONSORED_AI) as Settings, local = env.SCHEME === "http" && /^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(s.provider);
   if (!(PROVIDERS.includes(s.provider) || (local && s.practice))) throw new Error("SPONSORED_AI names a provider that is not allowed.");
-  for (const r of ROLES) { const p = s.prices?.[s.models?.[r] ?? ""]; if (!p || !(p.in > 0) || !(p.out > 0)) throw new Error(`SPONSORED_AI needs a model and its price for ${r}.`); }
+  for (const r of ROLES) { const p = s.prices?.[s.models?.[r] ?? ""]; if (!p || !(p.in > 0) || !(p.out > 0)) throw new Error(`SPONSORED_AI needs a model and its price for ${r}.`);
+    // Published prices for text a provider keeps are filled in, and nobody is charged less than the provider will ask for.
+    const known = priceOf(s.provider, s.models[r]!); if (known && (p.in < known.in || p.out < known.out)) throw new Error(`SPONSORED_AI has a price for ${s.models[r]} below the published one.`); s.prices[s.models[r]!] = { ...known, ...p }; }
   return s.wedding_usd > 0 && s.total_usd > 0 ? s : null;
 }
 interface Row { status: "on" | "off"; roles: string; budget: number; spent: number; held: number; told: number; expires_at: string }

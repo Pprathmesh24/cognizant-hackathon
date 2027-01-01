@@ -118,14 +118,14 @@ async function grade(hosts, results, { local, listen, checker }) {
     const { key: pub } = await (await fetch(`${hosts.juniper}/.well-known/partner-key.json`)).json(); await w.couple.post("/api/vendor", { site_url: `${hosts.juniper}/`, network: "juniper_and_rye", name: "Juniper & Rye", purpose: "catering", public_key: pub });
     await check("saying no to another site contacts nobody and saves nothing", async () => {
       const page = await visitor(w.couple), there = []; page.on("request", (r) => { if (r.url().startsWith(hosts.juniper) && r.method() !== "GET") there.push(r.url()); }); await page.goto(w.origin); await page.getByRole("button", { name: "Ask the wedding coordinator" }).click(); await page.getByRole("button", { name: "Model settings" }).click();
-      await page.getByLabel("Model name").fill("test/model"); await page.getByLabel("API key").fill(key); await page.getByRole("button", { name: "Save key" }).click();
+      await page.getByLabel("Provider").selectOption("openrouter"); await page.getByLabel("Model", { exact: true }).selectOption("other"); await page.getByLabel("Model name").fill("test/model"); await page.getByLabel("API key").fill(key); await page.getByRole("button", { name: "Save key" }).click();
       await page.getByLabel("Message").fill("Ask our caterer for a quote for everyone who has confirmed."); await page.getByRole("button", { name: "Send", exact: true }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Don't contact them", exact: true }).click(); await page.locator(".working").waitFor({ state: "detached" });
       must(!there.length, `It was contacted anyway: ${there[0]}`); must(!(await w.couple.state()).mealQuote, "A quote was saved"); await page.context().close();
     });
     await check("a visitor's key goes straight from the browser to the provider, across two sites, after consent", async () => {
       const page = await visitor(w.couple); await page.goto(w.origin); await page.getByRole("button", { name: "Ask the wedding coordinator" }).click(); await page.getByRole("button", { name: "Model settings" }).click();
-      await page.getByLabel("Model name").fill("test/model"); await page.getByLabel("API key").fill(key); await page.getByRole("button", { name: "Save key" }).click();
+      await page.getByLabel("Provider").selectOption("openrouter"); await page.getByLabel("Model", { exact: true }).selectOption("other"); await page.getByLabel("Model name").fill("test/model"); await page.getByLabel("API key").fill(key); await page.getByRole("button", { name: "Save key" }).click();
       await page.getByLabel("Message").fill("Ask our caterer for a quote for everyone who has confirmed."); await page.getByRole("button", { name: "Send", exact: true }).click();
       const box = page.getByRole("dialog"); await box.getByRole("button", { name: "Contact them", exact: true }).click(); await box.getByRole("button", { name: "Go ahead", exact: true }).click(); await page.locator(".working").waitFor({ state: "detached" });
       must((await w.couple.state()).mealQuote?.meals === 80, "No quote for 80 meals was saved"); must(asked.includes("test/model"), "The provider was never asked"); must([...carried].join() === "openrouter.ai", `The key reached ${[...carried].join() || "nobody"}`); await page.context().close();

@@ -43,15 +43,15 @@ export async function recall(w: Wedding, ask: { about?: string; words?: string }
   const budget = new Map(lines.map((l) => [l.id, l.label]));
   const want = [...words(`${ask.about ?? ""} ${ask.words ?? ""}`)].filter((x) => !STOP.has(x));
   const score = (text: string) => { const has = [...words(text)]; return want.reduce((n, x) => n + (has.some((h) => h === x || (x.length > 4 && (h.startsWith(x) || x.startsWith(h)) && h.length > 3)) ? 1 : 0), 0); };
-  const pick = <T,>(rows: T[], text: (r: T) => string, most: number) => (want.length ? rows.map((r, i) => ({ r, i, s: score(text(r)) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, most).map((x) => x.r) : rows.slice(0, most));
-  const history = pick(changes, (c) => `${labelOf(c.key, budget)} ${c.key} ${showValue(c.key, c.new_value)} ${showValue(c.key, c.old_value)} ${c.reason ?? ""}`, MOST);
+  const pick = <T,>(rows: T[], text: (r: T) => string, most: number, now: (r: T) => boolean = () => true) => (want.length ? rows.map((r, i) => ({ r, i, s: score(text(r)) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || Number(now(b.r)) - Number(now(a.r)) || a.i - b.i).slice(0, most).map((x) => x.r) : rows.slice(0, most));
+  const history = pick(changes, (c) => `${labelOf(c.key, budget)} ${c.key} ${showValue(c.key, c.new_value)} ${showValue(c.key, c.old_value)} ${c.reason ?? ""} ${c.actor}`, MOST + 1, (c) => !!c.last), liked = pick(prefs, (p) => `${p.topic} ${p.statement} ${p.actor}`, MOST + 1, (p) => p.status === "current");
   const facts = want.length ? pick(details.filter((d) => isDetail(d.key)), (d) => `${labelOf(d.key)} ${d.key}`, 4) : [];
   return {
     ok: true,
     now: facts.map((d) => ({ what: labelOf(d.key), value: showValue(d.key, JSON.stringify(d.value)), since: d.updated_at.slice(0, 10) })),
-    history: history.map((c) => ({ what: labelOf(c.key, budget), was: showValue(c.key, c.old_value), became: showValue(c.key, c.new_value), why: c.reason ?? "no reason was recorded", who: c.actor, when: c.at.slice(0, 10), status: c.last ? "this is the current choice" : "replaced later, no longer true" })),
-    preferences: pick(prefs, (p) => `${p.topic} ${p.statement}`, MOST).map((p) => ({ id: p.id, topic: p.topic, statement: p.statement, who: p.actor, when: p.at.slice(0, 10), status: p.status === "current" ? "current" : "replaced later, no longer true" })),
-    note: "Only matching records are shown. If the reason is not recorded, say so.",
+    history: history.slice(0, MOST).map((c) => ({ what: labelOf(c.key, budget), was: showValue(c.key, c.old_value), became: showValue(c.key, c.new_value), why: c.reason ?? "no reason was recorded", who: c.actor, when: c.at.slice(0, 10), status: c.last ? "this is the current choice" : "replaced later, no longer true" })),
+    preferences: liked.slice(0, MOST).map((p) => ({ id: p.id, topic: p.topic, statement: p.statement, who: p.actor, when: p.at.slice(0, 10), status: p.status === "current" ? "current" : "replaced later, no longer true" })),
+    note: `Only matching records are shown. If the reason is not recorded, say so.${history.length > MOST || liked.length > MOST ? " More records match than are shown. Ask again with more exact words before saying there is nothing else." : ""}`,
   };
 }
 

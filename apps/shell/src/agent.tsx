@@ -1,8 +1,10 @@
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { priceOf } from "../../../packages/genesis/src/providers.ts";
 import { type Budgets, withBudget, Workflow } from "../../../packages/genesis/src/budget.ts";
 import { understand } from "../../../packages/vow/src/answers.ts";
 import { byok, getReview, runtime } from "./api.ts";
 import { Dialog } from "./parts.tsx";
+import { Settings } from "./settings.tsx";
 import { visit } from "./visit.ts";
 
 export interface Turn { who: "you" | "agent" | "problem"; text: string; ms?: number; path?: string[]; /** Answered from the details, with no model. */ asked?: string }
@@ -15,6 +17,9 @@ interface Agent { turns: Turn[]; busy: boolean; open: boolean; setOpen: (o: bool
 
 const Ctx = createContext<Agent>(null as never);
 export const useAgent = () => useContext(Ctx);
+
+/** With a visitor's own key and a known price, one message may cost at most this much. Provisional, like the token limits. */
+const MOST_USD = 0.5;
 
 /** The brief that must be read first, what in it says a draft is due, and the one tool whose arguments are that draft. */
 const DRAFTS: Record<string, [string, string]> = { website_get_expansion_brief: ["valid_start", "website_propose_capability"], website_get_service_brief: ["service_id", "website_propose_service_helper"] };
@@ -42,6 +47,8 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
   const turn = useRef<any>(null);
   /** One budget for each message. Its helpers, retries and every partner's agents share it. */
   const flow = useRef<Workflow | null>(null);
+  /** The price of the visitor's own model, when it is a published one. */
+  const ceiling = useRef<{ price: ReturnType<typeof priceOf>; usd: number }>({ price: null, usd: MOST_USD });
   const [spent, setSpent] = useState<Agent["spent"]>(null);
 
   useEffect(() => {
@@ -49,6 +56,7 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
     const load = async () => {
       const [{ Engine, TraceBus }, keys, transport] = await Promise.all([runtime(), byok(), import(/* @vite-ignore */ "/runtime/action-transport.js" as string) as Promise<any>]);
       const saved = keys.loadTabByokSetup(keys.getSelectedByokProfile());
+      ceiling.current = { price: saved.key ? priceOf(saved.router, saved.model) : null, usd: MOST_USD };
       const next = new Engine({ originUrl: location.origin, trace: new TraceBus(), byokKey: saved.key, routerOverride: saved.router, modelOverride: saved.model });
       next.onConsent = (info: any) => new Promise((done) => { const q: Consent = { kind: "consent", label: info.peerLabel, host: info.peerOrigin, request: info.requestText, attached: { ...attached.current }, done: (a) => { drop(q); done(a); } }; put(q); });
       // The server's own account of a write comes first. An ordinary write that it refuses goes back to the assistant and nobody is asked.
@@ -76,7 +84,7 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
       next._makeCtx = (o: any) => {
         if (o?.composition) turn.current = o.composition;
         const front = o.isTop ? String(o.network.getAgentSpec(o.network.findFrontMan())?.instructions ?? "").trim() : "";
-        return make({ ...o, llm: withBudget(o.llm, (flow.current ??= new Workflow(budgets)), (r) => !o.isTop ? "partner" : r.tools?.some((t) => /^website_propose_(capability|service_helper)$/.test(t.function.name)) ? "draft" : front && String(r.messages[0]?.content).startsWith(front) ? "chat" : "tool", (r) => (o.isTop ? draftDue(r.messages) : null)) });
+        return make({ ...o, llm: withBudget(o.llm, (flow.current ??= new Workflow(budgets, ceiling.current)), (r) => !o.isTop ? "partner" : r.tools?.some((t) => /^website_propose_(capability|service_helper)$/.test(t.function.name)) ? "draft" : front && String(r.messages[0]?.content).startsWith(front) ? "chat" : "tool", (r) => (o.isTop ? draftDue(r.messages) : null)) });
       };
       approve.current = ({ definition, args, sly, signal, resolve }) => {
         const key = JSON.stringify([definition.name, args]), before = answered.current.get(key);
@@ -122,7 +130,7 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
 
   const said = useRef(0);
   const send = useCallback(async (text: string, model = false) => {
-    setOpen(true); setBusy(true); attached.current = {}; answered.current.clear(); const budget = (flow.current = new Workflow(budgets));
+    setOpen(true); setBusy(true); attached.current = {}; answered.current.clear(); const budget = (flow.current = new Workflow(budgets, ceiling.current));
     setTurns((t) => [...t, { who: "you", text }]);
     if (details && !model) {
       const known = understand(text, !said.current++);
@@ -147,7 +155,7 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
     } catch (error) {
       setTurns((t) => [...t, { who: "problem", text: budget.stopped ? `I had to stop. ${budget.stopped} Nothing more was done. Anything you approved before that is on the page.` : `That did not finish: ${(error as Error).message}` }]);
     }
-    setSpent(budget.report());
+    setSpent(budget.report()); if ((window as any).__vow) (window as any).__vow.spent = budget.report();
     setEvents(e.trace.events.slice(from));
     setBusy(false);
     dispatchEvent(new CustomEvent("turn-finished"));
@@ -226,7 +234,7 @@ export function Assistant({ name, samples }: { name: string; samples: string[] }
   return (
     <aside className="assistant" aria-label={`Ask ${name}`}>
       <header><h2>{name}</h2><div><button className="link" onClick={() => setSettings(!settings)} aria-expanded={settings}>Model settings</button><button className="link" onClick={() => a.setOpen(false)}>Close</button></div></header>
-      {settings && <Settings onDone={() => setSettings(false)} />}
+      {settings && <Settings onDone={() => setSettings(false)} restart={a.restart} />}
       <p className="model-note">{a.model === "scripted-fixture" ? "Replies here come from a scripted test fixture, not an AI model." : a.model ? `Model: ${a.model}` : "Starting…"}</p>
       <div className="turns" role="log">
         {a.turns.length === 0 && <div className="samples">{samples.map((s) => <button key={s} onClick={() => void a.send(s)}>{s}</button>)}</div>}
@@ -240,28 +248,5 @@ export function Assistant({ name, samples }: { name: string; samples: string[] }
         <button data-agent-check="send" disabled={a.busy || !text.trim()}>Send</button>
       </form>
     </aside>
-  );
-}
-
-function Settings({ onDone }: { onDone: () => void }) {
-  const a = useAgent();
-  const [router, setRouter] = useState("https://openrouter.ai/api/v1"), [model, setModel] = useState(""), [key, setKey] = useState(""), [keep, setKeep] = useState(false);
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    const k = await byok();
-    const next = { router: router.trim(), model: model.trim(), key: key.trim() };
-    k.saveTabByokSetup(next.key || next.model ? next : null);
-    if (keep && next.key) k.upsertByokProfile({ name: "My key", ...next });
-    setKey(""); a.restart(); onDone();
-  };
-  return (
-    <form className="settings" onSubmit={save}>
-      <p>Your key stays in this browser and goes straight to the address below. This site never receives it.</p>
-      <label>Model provider address<input value={router} onChange={(e) => setRouter(e.target.value)} type="url" /></label>
-      <label>Model name<input value={model} onChange={(e) => setModel(e.target.value)} placeholder="Provider's default" /></label>
-      <label>API key<input data-agent-check="key" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
-      <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Remember the key in this browser</label>
-      <button data-agent-check="key-save">Save key</button>
-    </form>
   );
 }

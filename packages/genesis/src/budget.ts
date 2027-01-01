@@ -1,3 +1,7 @@
+import { costOf, type Price } from "./allowance.ts";
+import { fitContext } from "./context.ts";
+import { providerFetch } from "./providers.ts";
+
 /**
  * Token and call budgets for one message and everything it sets off: every agent, every retry and
  * every partner's network. Fixed code counts; no model is asked. Estimates are characters / 4, and
@@ -43,12 +47,16 @@ export class BudgetStop extends Error { override name = "BudgetStop"; }
 interface Ticket { kind: TaskKind; input: number; output: number; open: boolean }
 const NAMES: Record<TaskKind, string> = { chat: "talking to you", tool: "helpers", partner: "partner sites", draft: "drafting" };
 const LEAST_REPLY = 64;
+/** The same agent asking the same tool the same thing this often is going round in circles. */
+const REPEATS = 5;
 
 /** The running total for one message. Room is set aside before a call, so calls made at the same moment cannot pass the limit together. */
 export class Workflow {
   readonly budgets: Budgets; calls = 0; tokens = 0; measured = 0; retries = 0; stopped: string | null = null;
-  private held = 0; readonly kinds: Record<TaskKind, { calls: number; input: number; output: number }>;
-  constructor(budgets: Budgets = BUDGETS) { this.budgets = budgets; const none = () => ({ calls: 0, input: 0, output: 0 }); this.kinds = { chat: none(), tool: none(), partner: none(), draft: none() }; }
+  private held = 0; private heldUsd = 0; readonly kinds: Record<TaskKind, { calls: number; input: number; output: number }>;
+  /** What this message has cost so far, when the price is known. `usd` is the most it may cost. */
+  spent = 0; fitted: string[] = []; private asked = new Map<string, number>(); readonly price: Price | null; readonly usd: number | null;
+  constructor(budgets: Budgets = BUDGETS, { price = null, usd = null }: { price?: Price | null; usd?: number | null } = {}) { this.budgets = budgets; this.price = price; this.usd = usd; const none = () => ({ calls: 0, input: 0, output: 0 }); this.kinds = { chat: none(), tool: none(), partner: none(), draft: none() }; }
 
   stop(why: string): never { this.stopped ??= why; throw new BudgetStop(why); }
   open(kind: TaskKind, input: number): Ticket {
@@ -57,19 +65,24 @@ export class Workflow {
     if (used.calls >= task.calls) this.stop(`This request reached its limit of ${task.calls} model calls for ${NAMES[kind]}.`);
     if (input > task.input) this.stop(`This step needs about ${input} tokens of reading. The limit for ${NAMES[kind]} is ${task.input}.`);
     if (left < Math.min(LEAST_REPLY, task.output)) this.stop(`This request reached its limit of ${workflow.tokens} tokens.`);
-    const output = Math.min(task.output, left); this.calls++; used.calls++; this.held += input + output;
+    const output = Math.min(task.output, left);
+    if (this.price && this.usd !== null && this.spent + this.heldUsd + this.cost(input, output) > this.usd) this.stop(`This request reached its limit of $${this.usd.toFixed(2)}.`);
+    this.heldUsd += this.cost(input, output); this.calls++; used.calls++; this.held += input + output;
     return { kind, input, output, open: true };
   }
+  private cost(input: number, output: number, read = 0, write = 0) { return this.price ? costOf(this.price, { input, output, read, write }) / 1e6 : 0; }
+  /** Counts a tool call, and stops a model that only repeats itself. */
+  again(agent: string, name: string, args: string | undefined) { const k = `${agent}\n${name}\n${args ?? ""}`, n = (this.asked.get(k) ?? 0) + 1; this.asked.set(k, n); if (n >= REPEATS) this.stop(`The assistant asked for the same thing ${n} times without getting further, so it was stopped.`); }
   /** Without the provider's numbers, a call that may have been charged counts in full. */
-  close(t: Ticket, usage?: { input?: number; output?: number; measured?: boolean } | null) {
-    if (!t.open) return; t.open = false; this.held -= t.input + t.output;
+  close(t: Ticket, usage?: { input?: number; output?: number; read?: number; write?: number; measured?: boolean } | null) {
+    if (!t.open) return; t.open = false; this.held -= t.input + t.output; this.heldUsd -= this.cost(t.input, t.output);
     const input = usage?.input ?? t.input, output = usage?.output ?? t.output, used = this.kinds[t.kind];
-    this.tokens += input + output; used.input = Math.max(used.input, input); used.output = Math.max(used.output, output); if (usage?.measured) this.measured++;
+    this.tokens += input + output; this.spent += this.cost(input, output, usage?.read, usage?.write); used.input = Math.max(used.input, input); used.output = Math.max(used.output, output); if (usage?.measured) this.measured++;
   }
-  report() { return { calls: this.calls, tokens: this.tokens, measured_calls: this.measured, retries: this.retries, stopped: this.stopped, largest: this.kinds, limits: this.budgets }; }
+  report() { return { calls: this.calls, tokens: this.tokens, measured_calls: this.measured, retries: this.retries, stopped: this.stopped, made_room: this.fitted, usd: this.price ? this.spent : null, largest: this.kinds, limits: this.budgets }; }
 }
 
-export interface ModelReply { content: string; toolCalls: Array<{ function: { name: string; arguments?: string } }>; finishReason?: string | null; model?: string | null; usage?: Record<string, number> | null }
+export interface ModelReply { content: string; toolCalls: Array<{ function: { name: string; arguments?: string } }>; finishReason?: string | null; model?: string | null; usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number } } | null }
 export interface ModelRequest { messages: any[]; tools?: any[]; [k: string]: any }
 interface Client { chat: (r: any) => Promise<ModelReply> }
 const plain = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -86,8 +99,8 @@ export function unusable(r: ModelReply, must: string | null = null): string | nu
 
 /** Sends one call with an output limit, and for a draft the one tool it must fill in. The client itself takes neither, so its request is completed on the way out. */
 function send(client: Client, r: ModelRequest, max: number, must: string | null, field: string): Promise<ModelReply> {
-  const real = globalThis.fetch;
-  globalThis.fetch = ((url: any, init: any) => real(url, { ...init, body: JSON.stringify({ ...JSON.parse(init.body), [field]: max, ...(must ? { tool_choice: { type: "function", function: { name: must } } } : {}) }) })) as typeof fetch;
+  const real = globalThis.fetch, spoken = providerFetch(real);
+  globalThis.fetch = ((url: any, init: any) => spoken(url, { ...init, body: JSON.stringify({ ...JSON.parse(init.body), [field]: max, ...(must ? { tool_choice: { type: "function", function: { name: must } } } : {}) }) })) as typeof fetch;
   // The client reaches fetch before it first waits, so nothing else on the page ever sees this.
   try { return client.chat(r); } finally { globalThis.fetch = real; }
 }
@@ -101,8 +114,10 @@ export function withBudget<C extends Client>(client: C, workflow: Workflow, kind
   const chat = async (r: ModelRequest): Promise<ModelReply> => {
     const task = kind(r), due = must(r); let force = due, note: string | null = null, tries = 0, adjusted = 0;
     for (;;) {
-      const messages = note ? [...r.messages, { role: "user", content: note }] : r.messages, ticket = workflow.open(task, estimateTokens([messages, r.tools ?? []])); let reply: ModelReply;
-      try { reply = await send(client, { ...r, messages }, ticket.output, force, field); }
+      // Room is made only for this step's own limit. When the whole request runs out, it stops and says so.
+      const limit = workflow.budgets.tasks[task].input, fit = fitContext({ messages: r.messages, tools: r.tools }, limit - (note ? 80 : 0), { keep: due ? [due] : [] }); if (fit.steps.length) workflow.fitted.push(`${task}: ${fit.before} to ${fit.after} tokens (${fit.steps.join(", ")})`);
+      const messages = note ? [...fit.messages, { role: "user", content: note }] : fit.messages, ticket = workflow.open(task, estimateTokens([messages, fit.tools])); let reply: ModelReply;
+      try { reply = await send(client, { ...r, messages, ...(r.tools ? { tools: fit.tools } : {}) }, ticket.output, force, field); }
       catch (e) {
         const status = Number((e as { status?: number }).status), refused = status >= 400 && status < 500; workflow.close(ticket, refused ? { input: 0, output: 0 } : null);
         // Some providers name the limit differently, and some cannot be told which tool to use. The rules for the reply stay the same.
@@ -110,11 +125,12 @@ export function withBudget<C extends Client>(client: C, workflow: Workflow, kind
         throw e;
       }
       const u = reply.usage, known = Number.isFinite(u?.prompt_tokens) && Number.isFinite(u?.completion_tokens);
-      workflow.close(ticket, known ? { input: u!.prompt_tokens!, output: u!.completion_tokens!, measured: true } : { input: ticket.input, output: estimateTokens([reply.content, reply.toolCalls]) });
+      workflow.close(ticket, known ? { input: u!.prompt_tokens!, output: u!.completion_tokens!, read: u!.prompt_tokens_details?.cached_tokens, write: u!.prompt_tokens_details?.cache_write_tokens, measured: true } : { input: ticket.input, output: estimateTokens([reply.content, reply.toolCalls]) });
       // A site's own notice, such as "the free allowance is used up", is for the person. Trying again would not help.
       if (due && reply.model === "notice") workflow.stop(reply.content);
       const bad = unusable(reply, due);
-      if (!bad) return due ? { ...reply, content: "" } : reply.finishReason === "length" && reply.content ? { ...reply, content: `${reply.content.trimEnd()}… (This answer was cut short.)` } : reply;
+      if (!bad) for (const t of reply.toolCalls) workflow.again(String(r.messages[0]?.content ?? "").slice(0, 200), t.function.name, t.function.arguments);
+      if (!bad) return due ? { ...reply, content: "" } : (reply.finishReason === "length" || reply.finishReason === null) && reply.content ? { ...reply, content: `${reply.content.trimEnd()}… (This answer was cut short.)` } : reply;
       if (tries++ >= workflow.budgets.retries) workflow.stop(`${task === "draft" ? "The draft" : "A step"} ${bad}${tries > 1 ? `, ${tries} times` : ""}. It was not used.`);
       workflow.retries++; note = `Your last reply ${bad}. Send only the tool call, complete and shorter, with arguments that are one JSON object. No Markdown and no explanation.`;
     }

@@ -4,7 +4,7 @@ import { existsSync, rmSync } from "node:fs";
 const root = new URL("../", import.meta.url).pathname;
 
 export async function startStack({ fresh = false, quiet = true, state = fresh ? ".wrangler/test-state" : ".wrangler/state", vars = {}, onLine } = {}) {
-  const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1", NO_COLOR: "1" };
+  const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1", NO_COLOR: "1", CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" };
   for (const port of [8787, 8790, 8792, 8799, 8801]) {
     if (await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)) throw new Error(`Port ${port} is in use. Is the app already running?`);
   }

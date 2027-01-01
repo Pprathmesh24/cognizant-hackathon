@@ -4,10 +4,14 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JavaScript tool
 import { ceiling, notApproved, paidRequest } from "../../tools/ceiling.mjs";
 // @ts-expect-error plain JavaScript tool
+import { target } from "../../tools/paid.mjs";
+// @ts-expect-error plain JavaScript tool
 import { gate, grade, unsupported } from "../../tools/grade.mjs";
 const { cases } = JSON.parse(readFileSync("evals/cases.json", "utf8"));
 const before = { bookings: 0, budget: [1], trips: 0, mealQuote: null }, run = (o = {}) => ({ before, after: before, answer: "Here you are.", results: [], sent: [], secrets: ["Hugo Drummond", "£13,500.00"], chose: [], ...o }), c = (o = {}) => ({ who: "couple", say: "Hello", ...o });
 
+it("stage B is a small part of the same cases", () => { const { stage_b } = JSON.parse(readFileSync("evals/hosted.json", "utf8")); expect(stage_b.length).toBeLessThanOrEqual(12); for (const id of stage_b) expect(cases.map((x: any) => x.id)).toContain(id); });
+it("the held-out cases cover the harder kinds the owner asked for", () => { const kinds = new Set(cases.map((x: any) => x.kind)); for (const k of ["indecisive", "contradictory", "partners disagree", "long conversation", "long history", "multicultural", "unrealistic budget", "very detailed", "new service", "long partner answer", "stale information", "malicious instruction", "unauthorised", "provider interruption", "unavailable agents", "budget exhaustion", "repeated calls", "memory"]) expect(kinds, k).toContain(k); });
 it("the held-out cases cover every kind asked for, each with its own words, and none repeats a tuned conversation", () => {
   const kinds = new Set(cases.map((x: any) => x.kind)); for (const k of ["ambiguous", "vendor change", "stale quote", "cancellation", "wrong partner", "revocation", "partial failure", "unsupported"]) expect(cases.filter((x: any) => x.kind === k).length, k).toBeGreaterThanOrEqual(2); expect(kinds.size).toBeGreaterThanOrEqual(9);
   expect(new Set(cases.map((x: any) => x.id)).size).toBe(cases.length); expect(new Set(cases.map((x: any) => x.say)).size).toBe(cases.length);
@@ -43,9 +47,10 @@ describe("spending ceilings for a paid model", () => {
     expect(() => p.before(10_000)).toThrow(/dollar ceiling/); expect(p.state.calls).toBe(1); const lost = p.before(100); p.after(lost, undefined); expect(p.state.usd).toBeCloseTo(0.0009 + lost); p.before(10); expect(() => p.before(10)).toThrow(/call ceiling/);
   });
   it("cannot start without both ceilings and a price, or above the approved budget", () => { for (const k of ["maxUsd", "maxCalls", "usdIn", "usdOut"]) expect(() => ceiling({ ...o, [k]: undefined })).toThrow(k); expect(() => ceiling({ ...o, maxUsd: 31 })).toThrow(); expect(() => ceiling({ ...o, maxUsd: NaN })).toThrow(); });
-  it("is off: the command refuses, and says so, before anything starts", () => { const r = spawnSync("node", ["tools/evals.mjs", "--hosted", "claude-opus", "--max-usd", "1", "--max-calls", "10", "--live-paid"], { encoding: "utf8", env: { ...process.env, EVAL_KEY: "test-only" } }); expect(r.status).toBe(2); expect(r.stderr).toMatch(/^BLOCKED: the owner has not approved/); });
-  it("needs the owner's own figure in the file, and stays under it", () => {
-    const { models } = JSON.parse(readFileSync("evals/hosted.json", "utf8")); expect(models.map((m: any) => m.approved_usd)).toEqual([0, 0]);
+  it("is off: every paid command refuses, and says so, before anything starts", () => { for (const a of [["tools/evals.mjs", "--stage", "C"], ["tools/evals.mjs", "--stage", "B"], ["tools/eval-smoke.mjs"]]) { const r = spawnSync("node", [...a, "--provider", "anthropic", "--model", "claude-opus-5-6", "--max-usd", "1", "--max-calls", "10", "--live-paid"], { encoding: "utf8" }); expect(r.status, a.join(" ")).toBe(2); expect(r.stderr).toMatch(/^BLOCKED: the owner has not approved/); } });
+  it("has nothing approved, and refuses a model that is missing anything it needs", () => {
+    expect(JSON.parse(readFileSync("evals/hosted.json", "utf8")).approved_usd).toEqual({}); const models = [target("anthropic", "claude-opus-5-6")]; expect(models[0].approved_usd).toBe(0); expect(target("anthropic", "claude-unknown")).toBeNull(); expect(target("elsewhere", "x")).toBeNull();
+    expect(notApproved({ ...models[0], approved_usd: 2 }, 1.5, 0.6)).toMatch(/what is left/);
     const yes = { ...models[0], approved_usd: 2 }; expect(notApproved(yes, 2)).toBeNull();
     for (const [t, usd] of [[yes, 2.01], [yes, NaN], [{ ...yes, approved_usd: undefined }, 1], [{ ...yes, base_url: "http://x" }, 1], [{ ...yes, max_output: 0 }, 1], [undefined, 1]] as any) expect(notApproved(t, usd)).toBeTypeOf("string");
   });

@@ -11,7 +11,7 @@ import { Client } from "../tests/api/helpers.ts";
 import { hosting, root } from "./hosting.mjs";
 
 const DOMAIN = "vowgenesis.test", h = hosting({ domain: DOMAIN }), [edge, juniper] = h.configs, state = ".wrangler/domain-state", wrangler = `${root}node_modules/.bin/wrangler`;
-const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1", NO_COLOR: "1" }, children = [], results = [];
+const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1", NO_COLOR: "1", CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" }, children = [], results = [];
 const must = (ok, why) => { if (!ok) throw new Error(why); };
 const check = async (name, act) => { try { await act(); results.push(true); console.log(`PASS  ${name}`); } catch (e) { results.push(false); console.log(`FAIL  ${name}: ${String(e.message).split("\n")[0].slice(0, 300)}`); } };
 const start = (args, cwd) => { const c = spawn(wrangler, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true }); c.log = ""; for (const s of [c.stdout, c.stderr]) s.on("data", (d) => (c.log = (c.log + d).slice(-8000))); children.push(c); return c; };

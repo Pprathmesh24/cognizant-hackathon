@@ -29,6 +29,10 @@
     "docker:check": "node tools/docker-check.mjs",
     "infra:check": "node tools/infra-check.mjs",
     "evals": "node tools/evals.mjs",
+    "eval:ready": "node tools/eval-plan.mjs",
+    "eval:smoke": "node tools/eval-smoke.mjs",
+    "keys:check": "node tools/keys-check.mjs",
+    "domain:check": "node tools/domain-check.mjs",
     "budgets": "node tools/budgets.mjs",
     "incident": "node tools/incident.mjs",
     "evidence": "node tools/evidence.mjs"

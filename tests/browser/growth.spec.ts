@@ -158,7 +158,7 @@ test("a visitor's key goes only to their provider, never to any of our sites", a
   await start(page, "Lena", "Max");
   await page.getByRole("button", { name: "Ask the wedding coordinator" }).click();
   await page.getByRole("button", { name: "Model settings" }).click();
-  await page.getByLabel("Model name").fill("test/model");
+  await page.getByLabel("Provider").selectOption("openrouter"); await page.getByLabel("Model", { exact: true }).selectOption("other"); await page.getByLabel("Model name").fill("test/model");
   await page.getByLabel("API key").fill(key);
   await page.getByRole("button", { name: "Save key" }).click();
   await page.getByLabel("Message").fill("Hello");
@@ -166,6 +166,25 @@ test("a visitor's key goes only to their provider, never to any of our sites", a
   await expect(assistant(page)).toContainText("Hello from the visitor's own model.");
   const carrying = seen.filter((s) => s.has).map((s) => new URL(s.url).host);
   expect(new Set(carrying)).toEqual(new Set(["openrouter.ai"]));
+});
+
+test("with Anthropic chosen, the key goes to Anthropic alone, in its own format, and a tool's answer is used", async ({ page }) => {
+  const key = ["sk", "ant", "test-only-not-a-real-key"].join("-"), seen: Array<{ host: string; has: boolean }> = [], asked: any[] = [], sse = (list: any[]) => list.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""), start_ = { type: "message_start", message: { model: "claude-sonnet-5-6", usage: { input_tokens: 900, output_tokens: 1 } } };
+  await page.route("https://api.anthropic.com/**", (r) => {
+    const q = r.request(), cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }; if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
+    if (q.method() !== "POST") return r.fulfill({ status: 404, headers: cors }); // the runtime looks whether a model address is a site
+    asked.push({ url: q.url(), headers: q.headers(), body: q.postDataJSON() }); const first = asked.length === 1;
+    return r.fulfill({ status: 200, headers: { ...cors, "content-type": "text/event-stream" }, body: sse([start_, ...(first ? [{ type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "toolu_1", name: "website_get_wedding_details", input: {} } }, { type: "content_block_stop", index: 0 }] : [{ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "It is on " } }, { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Saturday, 12 June 2027." } }]), { type: "message_delta", delta: { stop_reason: first ? "tool_use" : "end_turn" }, usage: { output_tokens: 20 } }, { type: "message_stop" }]) });
+  });
+  page.on("request", (r) => seen.push({ host: new URL(r.url()).host, has: (JSON.stringify(r.headers()) + (r.postData() ?? "") + r.url()).includes(key) }));
+  await start(page, "Lena", "Max"); await page.getByRole("button", { name: "Ask the wedding coordinator" }).click(); await page.getByRole("button", { name: "Model settings" }).click();
+  const form = page.locator("form.settings"); await form.getByLabel("API key").fill("sk-or-v1-test-only-not-a-real-key"); await form.getByRole("button", { name: "Save key" }).click(); await expect(form.getByRole("alert")).toContainText("looks like a key for OpenRouter"); expect(await page.evaluate(() => JSON.stringify([sessionStorage, localStorage]))).not.toContain("sk-or-v1");
+  await form.getByLabel("API key").fill(key); await form.getByRole("button", { name: "Save key" }).click(); await expect(form).toHaveCount(0);
+  await page.getByLabel("Message").fill("Could you look up the details for me, please, and tell me which day it all happens?"); await page.getByRole("button", { name: "Send" }).click(); await expect(assistant(page)).toContainText("It is on Saturday, 12 June 2027.");
+  expect(asked[0].url).toBe("https://api.anthropic.com/v1/messages"); expect(asked[0].headers["x-api-key"]).toBe(key); expect(asked[0].headers).not.toHaveProperty("authorization"); expect(asked[0].body.model).toBe("claude-sonnet-5-6"); expect(asked[1].body.messages.at(-1).content[0]).toMatchObject({ type: "tool_result", tool_use_id: "toolu_1" });
+  expect(new Set(seen.filter((s) => s.has).map((s) => s.host))).toEqual(new Set(["api.anthropic.com"]));
+  // The form shows what is in use but never the key, and can stop using it.
+  await page.getByRole("button", { name: "Model settings" }).click(); await expect(form.getByLabel("Provider")).toHaveValue("anthropic"); await expect(form.getByLabel("API key")).toHaveValue(""); await form.getByRole("button", { name: "Stop using my key" }).click(); await expect(form).toHaveCount(0); expect(await page.evaluate(() => JSON.stringify([sessionStorage, localStorage, document.cookie]))).not.toContain("sk-ant");
 });
 
 test("any compatible site can be inspected, connected by address, and asked", async ({ page }) => {

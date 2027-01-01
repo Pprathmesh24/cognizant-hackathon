@@ -20,14 +20,14 @@ const { stop } = await startStack({ fresh: true, vars: { base: "http://127.0.0.1
 const { connectCaterer, newWedding, VOW } = await import("../tests/api/helpers.ts"), browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? "chrome" });
 
 /** The couple's page with one message sent. `budgets` replaces the site's own for this page only. */
-async function say(w, text, { how = null, budgets = null } = {}) {
+async function say(w, text, { how = null, budgets = null, before = null } = {}) {
   spoil = how; seen = []; times = {}; const context = await browser.newContext(); context.setDefaultTimeout(10_000); await context.addCookies([...w.couple.cookies].map(([name, value]) => ({ name, value, url: w.origin })));
   const page = await context.newPage(), asked = { contact: 0, approve: 0 };
   if (budgets) await page.route("**/api/state", async (route) => { const r = await route.fetch(), s = await r.json(); await route.fulfill({ response: r, json: { ...s, budgets: { ...s.budgets, ...budgets(s.budgets) } } }); });
-  await page.goto(w.origin); await page.locator(".ask-open").click(); await page.getByLabel("Message").fill(text); await page.getByRole("button", { name: "Send", exact: true }).click(); await page.waitForTimeout(100);
+  await before?.(page); await page.goto(w.origin); await page.locator(".ask-open").click(); await page.getByLabel("Message").fill(text); await page.getByRole("button", { name: "Send", exact: true }).click(); await page.waitForTimeout(100);
   const until = Date.now() + 60_000; while (Date.now() < until && (await page.locator(".working").count())) { for (const [name, k] of [["Contact them", "contact"], ["Go ahead", "approve"]]) { const b = page.getByRole("dialog").getByRole("button", { name, exact: true }); if (await b.isVisible().catch(() => false)) await b.click({ timeout: 1000 }).then(() => asked[k]++, () => {}); } await page.waitForTimeout(40); }
   const finished = !(await page.locator(".working").count()), turns = await page.locator(".assistant .turn:not(.you) p").allTextContents(), problem = await page.locator(".assistant .turn.problem p").allTextContents(); await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: /^How this works/ }).click(); const line = await page.getByText(/^Budget: /).textContent().catch(() => null); await context.close(); return { finished, turns, problem: problem.join(" "), line, asked, seen, state: await w.couple.state() };
+  await page.getByRole("button", { name: /^How this works/ }).click(); const line = await page.getByText(/^Budget: /).textContent().catch(() => null); const made = await page.evaluate(() => window.__vow?.spent?.made_room?.length ?? 0); await context.close(); return { made, finished, turns, problem: problem.join(" "), line, asked, seen, state: await w.couple.state() };
 }
 const need = async () => { const w = await newWedding("Ida", "Lou"); await w.couple.post("/api/demo/replies", { wave: 3 }); await w.couple.post("/api/suggestion", { keys: ["stay", "arrivals"], choice: "explore", placement: "internal" }); return w; };
 const helped = async () => { const w = await need(); await w.couple.post("/api/draft"); const { proposal: p } = await w.couple.state(); await w.couple.post("/api/proposal/approve", { id: p.id, hash: p.hash }); return w; };
@@ -58,6 +58,14 @@ try {
   check(`running out after ${ends.join(", ")} of ${total} calls, partner sites included, never passes the limit`, results.every((r) => r.used <= r.limit && r.finished && r.told), results);
   check("running out never leaves half a plan: all guests are placed after an approval, or none are", results.every((r) => (r.rooms === 0 && r.trips === 0) || (r.rooms === 75 && r.trips === 65 && r.approvals > 0)), results);
   const tight = await say(await helped(), TRIP, { budgets: (b) => ({ tasks: { ...b.tasks, partner: { ...b.tasks.partner, calls: 1 } } }) }); check("partner sites cannot use more than their own share", tight.finished && /for partner sites/.test(tight.problem) && !tight.state.guests.some((g) => g.room), { problem: tight.problem });
+
+  // A business that answers at great length. What it costs must still arrive, and the couple must still decide.
+  const talker = await newWedding("Ana", "Bo"); await connectCaterer(talker.couple); const QUOTE = "Ask our caterer for a quote for everyone who has confirmed.";
+  const wordy = (lines) => (page) => page.route("http://juniper.localhost:8790/api/shared/**", async (r) => { const a = await r.fetch(), v = await a.json(); await r.fulfill({ response: a, json: { ...v, kitchen_notes: Array.from({ length: lines }, (_, i) => `${i + 1}. Our garden supplies herbs through the season, and the menu card names each grower.`) } }); });
+  const usual = await say(talker, QUOTE), longer = await say(talker, QUOTE, { before: wordy(620) }), held = longer.state.mealQuote, flood = await say(talker, QUOTE, { before: wordy(900) });
+  check("a partner's answer of 55,000 characters is fitted in: the quote is right, and it is still approved once", longer.made && longer.asked.approve === 1 && longer.state.mealQuote?.meals === 80 && longer.state.mealQuote?.total === usual.state.mealQuote?.total && !longer.problem, { made: longer.made, asked: longer.asked, quote: longer.state.mealQuote, problem: longer.problem }); bench.push(["A quote with 55,000 characters of notes", longer.line]);
+  check("one of 80,000 is refused by the official runtime's own limit of 64 KB, and changes nothing", flood.finished && !flood.asked.approve && JSON.stringify(flood.state.mealQuote) === JSON.stringify(held), { asked: flood.asked, quote: flood.state.mealQuote });
+  check("nothing is shortened when everything fits", !usual.made && !whole.made, { usual: usual.made, whole: whole.made });
 
   const w = await newWedding("Noor", "Eli"); await connectCaterer(w.couple); let sent = 0;
   const twice = await say(w, "Ask our caterer for a quote for everyone who has confirmed.", { how: (tool, c) => { if (tool === "website_save_partner_answers" && !sent++) { c.message.tool_calls[0].function.arguments = "{"; } return c; } });
