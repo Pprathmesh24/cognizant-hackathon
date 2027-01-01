@@ -129,7 +129,7 @@ $4.59 of an approved $5. The approval is withdrawn. Everything is in the [report
 | ☑ | New cases: drafting, unknown services, a booking, very long talks | 20 cases, each passing the last time it ran |
 | ☑ | Faults of ours that it showed | The assistant sees business changes, held quotes and new services. Long talks keep what the couple said |
 | ☑ | Limits judged from evidence | Couple's reading limit raised to 24,000, whole message to 160,000. The rest was enough |
-| ⏸ | How steady it is; Haiku for look-ups; Opus for the hardest cases | Each needs a new approved amount |
+| ⏸ | Haiku for look-ups. How steady Sonnet is, and Opus, are [measured](#round-2-sonnet-and-opus--1-january-2027) | Needs a new approved amount |
 
 ## Reliability and readiness ☑ locally (1 January 2027)
 
@@ -143,8 +143,18 @@ No paid call, nothing deployed.
 | ☑ | Time explained; words shown as they arrive | First words are measured apart from the whole |
 | ☑ | Failures in plain words | 16 kinds of error explained with no technical text; what was agreed is named and not done twice |
 | ☑ | Fresh cases, and the 12 hardest with repetition, ready | Both run with the scripts; a paid run is refused without an amount |
-| ⏸ | The same with a real model | [Three runs](docs/EVALUATION_REPORT.md#recommended-next), each needs an amount |
+| ☑ | The same with a real model | [Round 2](docs/EVALUATION_ROUND_2.md) |
 | ☐ | Shorter reports between helpers | Measured with a real model: faster, and no fact lost |
+
+## Round 2: Sonnet and Opus ☑ (1 January 2027)
+
+$4.79 of an allowed $15. The approval is withdrawn. Everything is in the [report](docs/EVALUATION_ROUND_2.md).
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | Three suites, nothing changed between them | 96 runs finish with the same source, rules and settings, and no permission violation |
+| ☑ | Sonnet and Opus compared on four matched cases | Quality, steadiness, time, calls and cost side by side |
+| ☐ | The [mends](docs/EVALUATION_ROUND_2.md#what-to-mend-first). **Wait for the owner's review** | Each has a free test; then two cases are run again with both models |
 
 ## Phase 5: later
 

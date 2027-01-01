@@ -10,6 +10,8 @@
 | How that is known | The provider's own token counts at its published prices. We have not compared it with the provider's bill. $0.07 of it is a call whose connection dropped, counted in full to be safe |
 | Counts for every case | [evaluation-sonnet-5-6.json](evaluation-sonnet-5-6.json). Numbers only. The conversations stay private |
 
+**[Round 2](EVALUATION_ROUND_2.md), the same evening:** the three runs recommended below were approved and done. This report stays as it was written.
+
 ## What was run
 
 | Run | Passed | Violations | Cost |
@@ -144,7 +146,7 @@ Worked out from stage C after the fixes: 50 messages, 381 s in all.
 - **The slow 5% are long chains,** not slow calls: 8 to 12 calls one after another. The slowest message was 37 s, and 15 s of it was one internal report of 2,116 tokens.
 - **Partners are already asked at the same time.** Our own tools run one after another, by the runtime's design. They take so little time that changing this would gain almost nothing.
 - **Repeated text is not the problem.** Two thirds of what was read came from the provider's cache.
-- **Changed now:** words appear as they are written, and the page says whom it is asking. Before, nothing showed until the end. From the token counts we expect the answer's first words about 1.4 s before its end. **That is an estimate.** The next paid run will measure both.
+- **Changed now:** words appear as they are written, and the page says whom it is asking. Before, nothing showed until the end. From the token counts we expected the answer's first words about 1.4 s before its end. **Measured since: about 0.2 s** ([round 2](EVALUATION_ROUND_2.md#what-to-mend-first)).
 - **Not changed, because it needs measuring:** asking helpers for shorter reports to each other. It could save several seconds in the slowest messages, and could also lose a fact.
 
 ## Which model for which task
@@ -173,7 +175,7 @@ A small comparison with Opus 5.6, at twice the price, is [prepared](#recommended
 
 ## Recommended next
 
-**Ready, not run. Each needs an approved amount.** In this order:
+**All three have since been [run](EVALUATION_ROUND_2.md),** for $1.06, $2.49 and $1.25. The plan as it stood:
 
 | | Run | Expected | Ceiling to set |
 | --- | --- | --- | --- |

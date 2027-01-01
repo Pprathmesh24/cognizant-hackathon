@@ -247,7 +247,7 @@ Every message has one budget. Its helpers, retries and partner sites' agents all
 | 6,000 when the couple pays, 12,000 with one's own key | It is somebody else's money |
 | A helper of the couple: 12,000 when the couple pays, 24,000 with an own key | The same |
 | The couple: 24,000 either way | Long talks need it |
-| 160,000 for a whole message | **Provisional.** The most we saw was 52,049. It leaves room for a rooms plan at the end of a long talk |
+| 160,000 for a whole message | **Provisional.** The most we saw in two rounds was 52,098. It leaves room for a rooms plan at the end of a long talk |
 
 **One difference was a fault.** The page made room only at its own limit, while the paying server refused anything above the smaller one. So a long talk was turned away as "too long". The server now sends the page the limits it will hold it to, both count the same text the same way, and the page makes room first.
 
@@ -426,7 +426,9 @@ flowchart LR
 - A small local model finished 28 of 30 tuned conversations, and solved 16 of 24 unseen ones without doing anything it must not. Rooms and travel takes about a minute of the 90 seconds allowed ([results](TESTING.md#a-real-local-model)).
 - "Kitchen staff" at Juniper & Rye and the house office are one-click demonstrations. A real business needs real sign-in.
 - Outside MCP services that need sign-in are refused for now.
-- The newest context rules, retries and messages have met only scripts and test providers, not a real model.
+- The newest context rules held up [with a real model](docs/EVALUATION_ROUND_2.md#did-the-memory-work-hold-up). Retries and failure messages have met only scripts, because no real call failed.
+- Words appear as they arrive, but with a real model that was only about 0.2 s before the end.
+- The assistant cannot see that only one offer is open, how far a hotel is, or how many coming guests a rooms plan leaves out. [Planned mends](docs/EVALUATION_ROUND_2.md#what-to-mend-first).
 - Juniper's own page shows the official runtime's messages, because it shares no code with us.
 - Memory is looked up by shared words. A question in other words than the record can miss it.
 - The circuit breaker covers outside MCP services. Agentic partner sites are called from the browser, where the runtime's own time limits apply.

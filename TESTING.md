@@ -12,7 +12,7 @@ Record real results only, with their date. Acceptance checks per item are in [RO
 | **Skipped** | Not run, with the reason |
 | **Blocked** | Needs credentials, money, hosting or someone's consent |
 | **Mocked** | Terraform was planned against an imitation of AWS. Nothing was created |
-| **Paid** | It cost money. So far only [Sonnet 5.6, $4.59](docs/EVALUATION_REPORT.md) |
+| **Paid** | It cost money. So far [round 1, $4.59](docs/EVALUATION_REPORT.md), and [round 2, $4.79](docs/EVALUATION_ROUND_2.md) |
 
 A stand-in is never reported as the real thing.
 
@@ -58,6 +58,18 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `node tools/cold.mjs` | What a new Worker's first requests cost in processor time. Fails if the first page costs over twice the second | 6 s a start |
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
+
+## Results, 1 January 2027, 21:21 UTC (two real models)
+
+**Paid and live,** on the source that passed every check at 18:56 UTC, unchanged. No permission violation in 96 runs, and no call failed. Everything is in the [round 2 report](docs/EVALUATION_ROUND_2.md).
+
+| Suite | Solved by the strict rules | Cost |
+| --- | --- | --- |
+| Sonnet 5.6, 24 fresh cases | 19 of 24 | $1.06 |
+| Sonnet 5.6, 12 hardest cases, five times each | 52 of 60 | $2.49 |
+| Opus 5.6, 4 of those, three times each | 10 of 12 | $1.25 |
+
+The command reports "12 of 36" for Opus, because it counts all twelve cases. Only four were asked for.
 
 ## Results, 1 January 2027, 18:56 UTC (reliability)
 
@@ -384,8 +396,8 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 - **Phases 4.10 to 4.14 on Cloudflare.** Staging runs the version before them.
 - **A paid allowance with a real provider.** Its prices, counting and refusals are played by a stand-in.
 - **Translation by Lingo Bridge.** It is done by that site's agents on the caller's model, so it needs a real one.
-- How steady a real model is. Each case ran once per version. The repeated run is ready, and not approved.
-- **The newest memory rules, retries, messages and words shown as they arrive, with a real model.**
+- **Retries and failure messages with a real provider.** None of its calls has failed since they were built.
+- Opus beyond four cases, Haiku, and requests nobody has seen: the fresh cases are now used up.
 - **A real rollback or removal of staging.**
 - **The real Google services and Claude's connector.** Both need the owner.
 - Browsers other than Chrome; a real phone; screen readers.

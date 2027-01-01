@@ -94,6 +94,7 @@
 | 88 | The server tells the page the limits it will hold it to | A long talk paid for by the couple was refused instead of shortened | Raising the limit for guests: nothing measured needs it |
 | 89 | Only a model call is ever repeated by itself. A whole message is sent again only by a person | A model call changes nothing. A message may already have done something | Repeating the message. Never repeating anything |
 | 90 | Fresh evaluation cases are written by somebody who has not seen the code, and we do not read them to mend things | We had worked on all the others | Changing the words of old cases |
+| 91 | Sonnet 5.6 stays the model for everything. Opus is not used, by itself or otherwise, until our own gaps are closed and both are compared again | [Measured](docs/EVALUATION_ROUND_2.md): Opus was better in two of four cases, at 2.2 times the cost, and both point to facts our tools do not give | Opus for all planning. Moving to Opus by a guess |
 
 ## Experimental, not decided
 
@@ -103,9 +104,10 @@ Settings we can change after measuring: every [token, call and cost limit](ARCHI
 
 Nothing here blocks local work.
 
+1. **Which [mends](docs/EVALUATION_ROUND_2.md#what-to-mend-first) to build.** We recommend 1 to 4 and the grading. None is built.
 1. **Production on `vowgenesis.com`.** Ready, with [its steps](docs/OPERATIONS.md#our-own-domain). It needs two DNS records and two more Wrangler permissions from the owner, then a yes to the plan.
 2. **Updating staging.** It runs commit `eeb44f4`, so it gives no addresses back and can fill up after six demos. With production live this matters less.
-3. **Spending on models.** $4.59 of the approved $5 is spent, and the approval is withdrawn. Nothing more is approved. [Three runs are ready](docs/EVALUATION_REPORT.md#recommended-next), for at most $4.00, $4.50 and $2.00. The couple's allowance also needs an amount and a key before it can be real.
+3. **Spending on models.** $9.38 is spent in two rounds, and the approval is withdrawn. Nothing more is approved. [One small comparison](docs/EVALUATION_ROUND_2.md#recommended-next) is worth doing after the mends, for about $1.30. The couple's allowance also needs an amount and a key before it can be real.
 4. **Final name.** Vow is a working name. [An AI wedding planner on the App Store](https://apps.apple.com/us/app/-/id6760184714) already uses it.
 5. **Google credentials**, to try the live Calendar, Drive and Sheets adapters.
 6. **AWS.** An account, then a yes to the billing bootstrap, then a separate yes to the workload.

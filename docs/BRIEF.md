@@ -183,6 +183,15 @@ Continue from commit `89ca5b0`. Sonnet 5.6 is the confirmed first baseline. **No
 - [ ] **Production plan** made again after the commit, and matching it. Do not deploy
 - [ ] **Next live runs prepared** and priced: the 12 hardest five times, the fresh set, and Opus only where judgement could be worth it
 
+## Round 2: Sonnet and Opus (added 1 January 2027, evening)
+
+Up to $15 more, for three suites one after another: 24 fresh cases with Sonnet 5.6; the 12 hardest five times each; four of them three times each with Opus 5.6. **No** DNS, deployment, AWS, local model or redesign.
+
+- [ ] Change nothing between or during the suites: not the code, prompts or grading. Keep failures. Record exact models and versions. Tell provider faults from ours and the model's
+- [ ] Compare quality, steadiness, tools, questions, memory, violations, drafting, tokens, time and cost. Do not assume that Opus is better because it costs more. Say when Genesis should use it
+- [ ] Afterwards: a [report](EVALUATION_ROUND_2.md), limits and model choice from evidence, earlier results kept, and no approval left standing
+- [ ] **No large change to the design until the owner has reviewed the comparison**
+
 ## Publication (added 31 December 2026)
 
 This replaces the earlier "do not publish" and "no Actions run" for **this repository only**: [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh24/vow-cognizant-hackathon).

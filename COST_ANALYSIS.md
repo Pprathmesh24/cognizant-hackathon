@@ -1,6 +1,6 @@
 # Costs
 
-**Spent so far: $0. Approved to spend: $0.** Everything defaults to free. Prices were read on 30 December 2026.
+**Spent so far: $9.38, all on model evaluations. Approved to spend: $0.** Everything defaults to free. Prices were read on 30 December 2026.
 
 ## Cost controls
 
@@ -17,7 +17,7 @@ Target: **$0 actual charges.** Budgets on AWS only notify, and late; they do not
 - One message can use at most 30 model calls and 160,000 tokens, partner sites and retries included. At $0.50 for a million tokens that is $0.08. A visitor's own key also stops at $0.50 a message. A guest's message can use at most 12 calls and 40,000 tokens. The site's own model is also held to 1,500 calls and 3 million tokens a day when hosted, about $1.50 at that price, and it is switched off now
 - GitHub's checks run free on a public repository
 - Evaluations cost nothing here. A paid model runs only with a published price, an amount the owner approved, a dollar ceiling, a call ceiling and a key. The most each call could cost is set aside before it is sent, so the total cannot pass the ceiling
-- **Model evaluations have cost $4.59,** all of it Claude Sonnet 5.6 on 1 January 2027, from $5 the owner approved ([report](docs/EVALUATION_REPORT.md)). This is our count at published prices, not the bill. The 50 cases cost $0.92 a run, a third of the $2.79 we expected, because repeated text was cheap and answers were short. Nothing more is approved. [The next three runs](docs/EVALUATION_REPORT.md#recommended-next) would cost at most $10.50 together
+- **Model evaluations have cost $9.38,** all on 1 January 2027. [Round 2](docs/EVALUATION_ROUND_2.md): $3.55 for Sonnet 5.6 and $1.25 for Opus 5.6, from $15 the owner allowed. One Opus run of the same work cost 2.2 times as much as Sonnet's. [Round 1](docs/EVALUATION_REPORT.md): $4.59, all of it Claude Sonnet 5.6, from $5. This is our count at published prices, not the bill. The 50 cases cost $0.92 a run, a third of the $2.79 we expected, because repeated text was cheap and answers were short. Nothing more is approved. [The next comparison](docs/EVALUATION_ROUND_2.md#recommended-next) would cost about $1.30
 - Cloudflare's page now gives 1,000 database statements a request on Free, not the 50 we planned for (read 31 December). Our checks keep the stricter 50
 
 ## Forecast, if the owner approves it
@@ -26,9 +26,9 @@ Target: **$0 actual charges.** Budgets on AWS only notify, and late; they do not
 | --- | --- | --- |
 | Domain, one year | Bought by the owner on 1 January. The price was not told to us | paid |
 | Cloudflare Workers, D1, static files | $0 | $5 (one paid month, only if limits bite) |
-| Model use in development | $4.59 spent | $5, now closed |
+| Model use in development | $9.38 spent | $20 in two rounds, now closed |
 | Default model during judging | ~$2 | $5, hard cap |
-| **Total, without the domain** | **~$5** | **$15** |
+| **Total, without the domain** | **~$11.40** | **$30** |
 
 ## Measured model use
 

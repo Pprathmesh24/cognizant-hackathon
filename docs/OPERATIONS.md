@@ -163,7 +163,7 @@ To undo: remove the connector in Claude, remove the app under the Google account
 
 ## Paid evaluations, in three stages
 
-**Run once, on 1 January 2027, with Claude Sonnet 5.6: $4.59 of an approved $5** ([report](EVALUATION_REPORT.md)). **Nothing is approved now.** `npm run eval:ready` says which keys are set, without showing them, and estimates each stage. It sends nothing.
+**Run twice, on 1 January 2027:** [round 1](EVALUATION_REPORT.md), $4.59 of an approved $5, and [round 2](EVALUATION_ROUND_2.md), $4.79 of an allowed $15, with Claude Opus 5.6 as well. **Nothing is approved now.** `npm run eval:ready` says which keys are set, without showing them, and estimates each stage. It sends nothing.
 
 | Stage | What it does | Haiku 5.5, estimate | Sonnet 5.6, **measured** | Opus 5.6, estimate |
 | --- | --- | --- | --- | --- |
@@ -171,14 +171,14 @@ To undo: remove the connector in Claude, remove the app under the Google account
 | B | 10 of the unseen conversations, in the real website | $0.01 | $0.24 | $0.50 |
 | C | All 50 | $0.05 | $0.92 | $1.85 |
 | Growth | 20 on drafting, unknown services, a booking and very long talks | $0.07 | About $1.40 | $2.80 |
-| Fresh | 24 new ones, written without seeing the code | $0.13 | *Not run.* About $2.60 | $5.20 |
-| Hardest | The 12 hardest, five times each. `--repeat` changes that | $0.20 | *Not run.* $2.77 to $4.26 | $5.54 to $8.53 |
+| Fresh | 24 new ones, written without seeing the code | $0.13 | $1.06 | $2.10 |
+| Hardest | The 12 hardest, five times each. `--repeat` changes that | $0.20 | $2.49 | $5.40. Four of them, three times each: **$1.25, measured** |
 
 The estimates are Sonnet's measured cost at the other model's price. Another model may take more calls or write more.
 
 1. At the provider, the owner makes a key only for this, with a low spending limit and automatic reload off. That limit is the outer guard.
 2. The key goes in `.env.local`, which is never committed: `ANTHROPIC_API_KEY=`, `OPENAI_API_KEY=` or `OPENROUTER_API_KEY=`, and `VOW_DEFAULT_PROVIDER=anthropic`. Then `chmod 600 .env.local`.
-3. After a yes to an amount for one model, Claude Code writes it in `.private/paid-approval.json`, such as `{"anthropic/claude-sonnet-5-6": 5}`. That file is private and never committed. **The amount is for all runs together**, and earlier spending counts: after the first round, $0.50 more means writing 5.09.
+3. After a yes to an amount for one model, Claude Code writes it in `.private/paid-approval.json`, such as `{"approved_usd": {"anthropic/claude-sonnet-5-6": 5}}`. That file is private and never committed. **The amount is for all runs together**, and earlier spending counts: Sonnet has used $8.14 and Opus $1.25, so $0.50 more for Sonnet means writing 8.64.
 4. Stage A: `npm run eval:smoke -- --provider anthropic --model claude-sonnet-5-6 --max-usd 0.15 --max-calls 10 --live-paid`
 5. Stage B, only if A passes: `npm run evals -- --stage B --provider anthropic --model claude-sonnet-5-6 --max-usd 0.60 --max-calls 150 --live-paid`. Then `--stage C`, `growth`, `fresh` or `hardest`.
 6. To repeat only some cases, add `--only plain-dinner,long-chat --as a-new-name`. To go on after an interruption, add `--resume`. Finished cases are saved as they end.
