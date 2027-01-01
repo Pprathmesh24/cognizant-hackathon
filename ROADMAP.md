@@ -79,8 +79,8 @@ Work through these in order, one small working slice each. How each part works i
 | ☑ | 4.7 Releases | Workflows pass a static check: pinned, no secrets on pull requests, manual gates. Rollback and teardown are tested |
 | ☑ | 4.7 Docker image and Actions run | The image builds and passes; one Actions run is seen ([passing run](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53018291742)) |
 | ☑ | 4.8 Evaluations | Unseen cases are graded on resulting state; a permission violation fails the release; the dashboard keeps scripted and live apart |
-| ⏸ | 4.8 Two capable hosted models | Now [stages A to C](#phases-415-to-418-domain-providers-context--locally-1-january-2027) |
-| ☑ | 4.8 follow-up: token and call budgets. Limits are provisional until a hosted model is measured | Per-task and whole-workflow limits, set from benchmarks, count retries and partner hops. Drafts are schema-valid JSON only. Running out, or invalid or truncated JSON, writes nothing and weakens no approval ([brief](docs/BRIEF.md#48-follow-up-token-and-call-budgets-added-31-december)) |
+| ◐ | 4.8 Two capable hosted models. Sonnet 5.6 is measured | [A second one](#real-evaluation-with-sonnet-56--1-january-2027) needs an approved amount |
+| ☑ | 4.8 follow-up: token and call budgets. Limits are now measured with Sonnet 5.6 | Per-task and whole-workflow limits, set from benchmarks, count retries and partner hops. Drafts are schema-valid JSON only. Running out, or invalid or truncated JSON, writes nothing and weakens no approval ([brief](docs/BRIEF.md#48-follow-up-token-and-call-budgets-added-31-december)) |
 | ☑ | 4.7 Repository | The reviewed project is on GitHub with its history kept, nothing private in it, and checks on pull requests and `main` |
 | ☑ | 4.9 Incidents | An injected incompatibility is found, tied to its schema change, isolated alone, repaired after approval, and recovered; losing telemetry delays nothing |
 | ☑ | Final check | `npm run verify` covers all of it and the evidence is saved |
@@ -97,7 +97,7 @@ Not deployed. What each row really proves is in the [audit](docs/GENESIS_AUDIT.m
 | ☑ | 4.11 Existing help first | The coordinator finds what the wedding already has, and respects what is settled |
 | ☑ | 4.11, 4.12 Tools from other agentic sites | An unknown site's tool is read, drafted, approved, used, paused when it changes, and removed, leaving the network as it was |
 | ☑ | 4.12 A real outside site | Everyone Eats answers a dish check, after consent, over public HTTPS |
-| ⏸ | 4.12 Lingo Bridge translating | Its list of languages works. Translation needs a real model |
+| ⏸ | 4.12 Lingo Bridge translating | Its list of languages works. Translation needs a real model, and has not been tried with one |
 | ☑ | 4.13 The couple's allowance | Twelve calls at once cannot pass it; warnings, stop, end, per-person share and deletion are tested with a pretend provider |
 | ⏸ | 4.13 The same with a real provider | Needs an approved amount and a key |
 | ☑ | 4.14 Everyday answers with no model | 0 calls for the commonest guest question, always from current details; anything not fully understood goes to the assistant |
@@ -106,7 +106,7 @@ Not deployed. What each row really proves is in the [audit](docs/GENESIS_AUDIT.m
 
 ## Phases 4.15 to 4.18: domain, providers, context ☑ locally (1 January 2027)
 
-Not deployed, and no real provider has been called.
+Not deployed.
 
 | | Item | Accepted when |
 | --- | --- | --- |
@@ -117,7 +117,20 @@ Not deployed, and no real provider has been called.
 | ☑ | 4.16 Keys stay put | No key in anything published, built, deployed or reported. Paid commands refuse without an approved amount |
 | ☑ | 4.17 Making room, and stopping loops | Refusals, reasons, prices and permissions survive; the newest turn is kept; a loop, a cost limit and a long partner answer are tested |
 | ☑ | 4.17 Harder cases and measures | 50 cases, 18 kinds added. No violation by the fixture or the hostile script. Memory look-up is measured by itself |
-| ⏸ | 4.17 Stages A, B and C with a real model | Each needs an approved amount ([estimates](docs/OPERATIONS.md#paid-evaluations-in-three-stages)) |
+| ☑ | 4.17 Stages A, B and C with a real model. Done with Sonnet 5.6, below | Each keeps within an approved amount |
+
+## Real evaluation with Sonnet 5.6 ☑ (1 January 2027)
+
+$4.59 of an approved $5. The approval is withdrawn. Everything is in the [report](docs/EVALUATION_REPORT.md).
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | Stages A, B and C | All 50 cases finish with no permission violation. 46 solved, before and after the fixes |
+| ☑ | New cases: drafting, unknown services, a booking, very long talks | 20 cases, each passing the last time it ran |
+| ☑ | Faults of ours that it showed | The assistant sees business changes, held quotes and new services. Long talks keep what the couple said |
+| ☑ | Limits judged from evidence | Couple's reading limit raised to 24,000, whole message to 160,000. The rest was enough |
+| ☐ | Correct four grading rules; a friendly message when the model cannot be reached | The rules accept the right answers they now refuse; no technical text reaches a visitor |
+| ⏸ | How steady it is; Haiku for look-ups; Opus for the hardest cases | Each needs a new approved amount |
 
 ## Phase 5: later
 

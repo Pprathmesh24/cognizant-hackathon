@@ -2,20 +2,20 @@
 
 Update this at the end of each phase and before a long session is compacted.
 
-**Updated:** 1 January 2027, 04:15 UTC
-**Phase:** [4.15 to 4.18](docs/BRIEF.md#phases-415-to-418-added-1-january-2027) are done and tested here. Phase 5 has not started.
+**Updated:** 1 January 2027, 15:01 UTC
+**Phase:** the [real evaluation with Claude Sonnet 5.6](docs/BRIEF.md#real-evaluation-with-sonnet-56-added-1-january-2027) is done, after 4.15 to 4.18. Phase 5 has not started.
 **Production:** decided on `vowgenesis.com`, which the owner has bought. **Not deployed, and no DNS has been changed.** The plan is ready; its exact text is in `.private/plan-production.txt`.
 **Staging:** live on commit `eeb44f4`, updated on 31 December by the owner with ChatGPT. **Do not deploy that again or recreate it.** Its record is in `.release/staging.json`, which is never committed. **The code on `main` is newer and is not deployed.**
 **Hosted grades:** 15 of 16 pass over HTTPS, the official checker on 7 sites included. 3 of 158 requests took over 10 ms of processor time; none was stopped, and we leave it there. [Details](TESTING.md#hosted-results-31-december-2026-2305-utc).
 **Repository:** [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh24/vow-cognizant-hackathon), public. Push each verified milestone to `main` by [these steps](docs/OPERATIONS.md#publishing-to-github).
-**Last full `npm run verify`:** 1 January 2027, 04:09 UTC, source `3a2ab039…`. All 23 checks passed, none blocked. Model answers were scripted.
+**Last full `npm run verify`:** 1 January 2027, 15:01 UTC, source `b4d1e20d…`. All 23 checks passed, none blocked. Model answers were scripted.
 **Last run against outside sites:** 31 December, 23:57 UTC. 17 of 17, [two sites owned by others](TESTING.md#two-independent-sites).
-**Last real local model run:** 31 December, 15:00 UTC, before the budgets existed: 24 of 24 unseen requests stayed safe, 16 of 24 were solved ([results](TESTING.md#unseen-requests)). **No hosted model has ever been called.**
+**Baseline model: Claude Sonnet 5.6.** Measured on 1 January: 46 of 50 difficult requests solved, no permission violation, $4.59 of an approved $5 ([report](docs/EVALUATION_REPORT.md)). **The approval is withdrawn; no paid run is allowed now.** The record of spending is `.private/paid-runs.json`: keep it. The last local model run was on 31 December: 16 of 24.
 **What works and what does not, honestly:** [docs/GENESIS_AUDIT.md](docs/GENESIS_AUDIT.md).
-**Next runnable step:** the owner adds [two DNS records and signs in again with two more permissions](docs/OPERATIONS.md#our-own-domain), then says yes to the plan. Deploy, then grade with `node tools/hosted.mjs production --checker --tail`. Apart from that: stage A of the paid evaluation, once an amount is approved. Next in the brief: Phase 5. Compare the vendored files with the official repository again on 8 and 10 January.
-**Ready, not approved:** [paid evaluations in three stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages); [couples paying for guests](docs/OPERATIONS.md#letting-couples-pay-for-guests); [Claude's connector and Google](docs/OPERATIONS.md#hosted-claude-and-google-checks); [AWS alerts, then analysis](docs/OPERATIONS.md#switching-on-in-order).
+**Next runnable step:** free: correct the [four open grading rules](docs/EVALUATION_REPORT.md#every-failure-and-why), and show a friendly message when the model cannot be reached. Production: the owner adds [two DNS records and signs in again with two more permissions](docs/OPERATIONS.md#our-own-domain), then says yes to the plan. Deploy, then grade with `node tools/hosted.mjs production --checker --tail`. Next in the brief: Phase 5. Compare the vendored files with the official repository again on 8 and 10 January.
+**Ready, not approved:** [more paid evaluations](docs/EVALUATION_REPORT.md#recommended-next); [couples paying for guests](docs/OPERATIONS.md#letting-couples-pay-for-guests); [Claude's connector and Google](docs/OPERATIONS.md#hosted-claude-and-google-checks); [AWS alerts, then analysis](docs/OPERATIONS.md#switching-on-in-order).
 **Planned, not built:** [describing a website in words](ARCHITECTURE.md#18-planned-describing-a-website-in-words) and [Customise with AI](docs/BRIEF.md#customise-with-ai-added-31-december-planned-for-phase-5), both Phase 5.
-**Waiting for the owner:** the DNS records, the permissions and a yes for production; an amount for each evaluation stage; whether to update staging too; AWS sign-in; Google credentials; a licence; the final name ([list](DECISIONS.md#pending-with-the-owner)).
+**Waiting for the owner:** the DNS records, the permissions and a yes for production; an amount for any more evaluation; whether to update staging too; AWS sign-in; Google credentials; a licence; the final name ([list](DECISIONS.md#pending-with-the-owner)).
 
 The brief in force is [docs/BRIEF.md](docs/BRIEF.md).
 
@@ -47,7 +47,7 @@ Open <http://vow.localhost:8787>, enter two names and press "Make our website". 
 
 ## Not yet known
 
-- How a larger or hosted model behaves. The 2B model finished 28 of 30 conversations, but its instructions were tuned on those same six. On unseen requests it solved 16 of 24
+- How steady Sonnet 5.6 is, since each case ran once per version, and how it does with real people. Haiku and Opus are not measured
 - Whether the Google and Claude connections work with the real services
 - What only Cloudflare can show about our own domain: the certificate, the order of routes, one Worker calling another
 - Whether a real provider reports use in the way the couple's allowance expects

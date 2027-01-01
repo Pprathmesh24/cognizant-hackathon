@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { afterAll, describe, expect, it } from "vitest";
 // @ts-expect-error plain JavaScript tools
@@ -6,7 +6,7 @@ import { allKeys, keyFor, parse, readiness } from "../../tools/env-local.mjs";
 // @ts-expect-error plain JavaScript tools
 import { smoke } from "../../tools/eval-smoke.mjs";
 // @ts-expect-error plain JavaScript tools
-import { allow, record, spentOn, target } from "../../tools/paid.mjs";
+import { agreed, allow, alone, ledger as book, spentOn, target } from "../../tools/paid.mjs";
 // @ts-expect-error plain JavaScript tools
 import { LlmClient } from "../../vendor/agentic-web/skills/agentify-website/runtime/llm.js";
 
@@ -24,7 +24,18 @@ describe("permission to pay", () => {
     expect(go()).toBe("yes"); expect(go({}, false)).toMatch(/--live-paid/); expect(go({}, true, { approvals: { approved_usd: {} } })).toMatch(/not approved/); expect(go({ model: "claude-opus-5-6" })).toMatch(/not approved/); expect(go({ model: "claude-new" })).toMatch(/not in the price list/); expect(go({ "max-usd": "2" })).toMatch(/above what is left/); expect(go({ "max-calls": "" })).toMatch(/ceiling/);
     expect(go({ provider: "openai", model: "gpt-6-luna" }, true, { approvals: { approved_usd: { "openai/gpt-6-luna": 1 } } })).toMatch(/no key for OpenAI. No other provider is used/);
   });
-  it("uses an approval up across runs", () => { const t = target("anthropic", "claude-haiku-5-5", approvals); record(t, "A", { calls: 3, usd: 0.7 }, ledger); expect(spentOn(t, ledger)).toBe(0.7); expect(allow(asks(all), () => true, { approvals, file, ledger }).no).toMatch(/\$0\.7000 is spent/); });
+  it("uses an approval up across runs", () => { const t = target("anthropic", "claude-haiku-5-5", approvals); book(t, "A", ledger)({ calls: 3, usd: 0.7 }, true); expect(spentOn(t, ledger)).toBe(0.7); expect(allow(asks(all), () => true, { approvals, file, ledger }).no).toMatch(/\$0\.7000 is spent/); });
+});
+
+describe("what is counted", () => {
+  const at = (n: string) => `${dir}/${n}.json`, go = (n: string, o = {}) => allow(asks({ ...all, ...o }), () => true, { approvals, file, ledger: at(n) }), t = target("anthropic", "claude-haiku-5-5", approvals);
+  it("a run that is cut off counts in full, from before its first call", () => { const a = go("cut"), held = a.paid.before(10_000); expect(held).toBeGreaterThan(0); expect(spentOn(t, at("cut"))).toBe(held); expect(JSON.parse(readFileSync(at("cut"), "utf8"))[0]).toMatchObject({ calls: 1, finished: false, measured_usd: 0 }); });
+  it("each try, each failure and each earlier run adds up", () => {
+    const a = go("sum"), first = a.paid.before(1000); a.paid.after(first, null); const again = a.paid.before(1000); a.paid.after(again, { prompt_tokens: 100, completion_tokens: 10 }); a.finish(); const b = go("sum"); b.paid.before(1000);
+    expect(JSON.parse(readFileSync(at("sum"), "utf8")).map((r: any) => [r.calls, r.finished])).toEqual([[2, true], [1, false]]); expect(spentOn(t, at("sum"))).toBeCloseTo(first + (100 * 0.1 + 10 * 0.5) / 1e6 + first, 9);
+  });
+  it("nothing approved is published, and a private approval is what counts", () => { expect(JSON.parse(readFileSync("evals/hosted.json", "utf8")).approved_usd).toEqual({}); expect(agreed(at("none")).approved_usd).toEqual({}); writeFileSync(at("yes"), '{"approved_usd":{"anthropic/claude-sonnet-5-6":5}}'); expect(target("anthropic", "claude-sonnet-5-6", agreed(at("yes")))!.approved_usd).toBe(5); });
+  it("one run at a time", () => { const lock = at("lock"); writeFileSync(lock, JSON.stringify({ pid: process.ppid })); expect(alone(lock)).toBe(false); writeFileSync(lock, JSON.stringify({ pid: 99_999_999 })); expect(alone(lock)).toBe(true); expect(existsSync(lock)).toBe(true); });
 });
 
 /** A pretend Anthropic that follows its published format and behaves well, unless told otherwise. */

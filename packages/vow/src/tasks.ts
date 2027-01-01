@@ -31,5 +31,5 @@ export function budgetsFor(base: Budgets, role: string): Budgets {
   if (role === "couple" || role === "delegate") return base;
   if (role !== "guest" && role !== "public") return base;
   const least = (k: "chat" | "tool" | "partner") => ({ ...base.tasks[k], output: Math.min(base.tasks[k].output, TASKS.guest_question.output) });
-  return { ...base, tasks: { ...base.tasks, chat: least("chat"), tool: least("tool"), partner: least("partner") }, workflow: { calls: Math.min(base.workflow.calls, 12), tokens: Math.min(base.workflow.tokens, 40_000) } };
+  return { ...base, tasks: { ...base.tasks, chat: { ...least("chat"), input: Math.min(base.tasks.chat.input, 12_000) }, tool: least("tool"), partner: least("partner") }, workflow: { calls: Math.min(base.workflow.calls, 12), tokens: Math.min(base.workflow.tokens, 40_000) } };
 }

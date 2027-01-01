@@ -210,7 +210,7 @@ Every wedding row carries a tenant, and the data layer adds the tenant to each q
 | Cheaper repeated text | Yes | Yes, and priced | Yes, and priced |
 | Where the key is | That browser | A server secret, not set | `.env.local`, read only by the evaluation tools |
 
-- **Tested with the providers' published formats and the unmodified runtime. No real provider has been called.** A browser check without a key showed that all three accept calls from web pages.
+- **Anthropic has been used for real, by our evaluations only, with Claude Sonnet 5.6, our first baseline. OpenAI and OpenRouter are tested only with their published formats.** All of them run behind the unmodified runtime. A browser check without a key showed that all three accept calls from web pages.
 - Anthropic and OpenAI advise keeping keys out of browsers. The settings say so and suggest a low spending limit.
 - A key that looks like another provider's is refused before it is saved or sent.
 - A reply that breaks off is never used, and no second provider is tried.
@@ -222,15 +222,15 @@ Every message has one budget. Its helpers, retries and partner sites' agents all
 
 | Kind of call | Reading | Reply | Calls |
 | --- | --- | --- | --- |
-| Talking to the visitor | 12,000 tokens | 3,000 | 12 |
+| Talking to the couple | 24,000 tokens | 3,000 | 12 |
 | Our own helpers | 12,000 | 3,000 | 14 |
 | Partner sites' agents | 10,000 | 1,500 | 14 |
 | Drafting an agent or site | 16,000 | 6,000 | 6 |
-| **Whole message** | | **80,000 in all** | **30** |
-| A guest's or stranger's message | as above | 500 | **12, and 40,000 in all** |
+| **Whole message** | | **160,000 in all** | **30** |
+| A guest's or stranger's message | 12,000 | 500 | **12, and 40,000 in all** |
 | A visitor's own key, when the price is known | | **$0.50 in all** | |
 
-- **Experimental.** Only what is used is paid for. The numbers come from the owner's proposals, scripted runs and one small local model. Hosted models must be measured first. `MODEL_BUDGETS` changes them; a wrong setting is refused. All proposed ceilings, and which are in use, are in [tasks.ts](packages/vow/src/tasks.ts).
+- **Experimental.** Only what is used is paid for. The numbers come from the owner's proposals, then from [measuring Sonnet 5.6](docs/EVALUATION_REPORT.md#tokens-and-context). Only the couple's 12,000 was too small. `MODEL_BUDGETS` changes them; a wrong setting is refused. All proposed ceilings, and which are in use, are in [tasks.ts](packages/vow/src/tasks.ts).
 - Room is set aside before each call, so calls made together cannot pass a limit together. The provider's own counts replace our estimates when it reports them.
 - **The same agent asking the same tool the same thing five times is stopped.**
 - A tool call that was cut short or is not one JSON object never runs. It is asked for once more, then the message stops with our own words.
@@ -249,7 +249,8 @@ flowchart LR
   F -- no --> X[Stop, and say so]
 ```
 
-- **Kept:** the instructions, the person's own words, whether something was refused and why, and prices, times, codes and permissions outside long lists. A shortened list says how long it really was and that it must not be counted.
+- **Kept:** the instructions, the person's own short messages word for word even when older turns go, whether something was refused and why, and prices, times, codes and permissions outside long lists. A shortened list says how long it really was and that it must not be counted.
+- **The official runtime drops all but its newest 24 messages, without saying so.** Before it does, our page folds a block of older turns into one note that keeps what the person said. Folding a block at a time also lets the provider reuse what it has kept. A long message, over 400 characters, is not kept word for word.
 - **Facts do not live in the conversation.** They are in the records, and the assistant looks them up when needed: a few matching ones, current before replaced, with a note when more exist. No model writes summaries, so none can invent a fact.
 - Nothing is searched on the web, so there are no search results to fit in.
 
@@ -370,7 +371,7 @@ flowchart LR
 
 ## 14. Known gaps
 
-- Only a staging copy is hosted, with invented data, and it runs an earlier version. No Google service, Claude connector or paid model has been used.
+- Only a staging copy is hosted, with invented data, and it runs an earlier version. No Google service or Claude connector has been used, and no paid model on a hosted copy.
 - The couple's allowance has only met a pretend provider with pretend prices.
 - Everyday answers are in English only. Other languages go to the assistant.
 - What Genesis can and cannot do, row by row, is in the [audit](docs/GENESIS_AUDIT.md).

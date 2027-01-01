@@ -163,23 +163,26 @@ To undo: remove the connector in Claude, remove the app under the Google account
 
 ## Paid evaluations, in three stages
 
-**Not approved, and never run.** `npm run eval:ready` says which keys are set, without showing them, and estimates each stage. It sends nothing.
+**Run once, on 1 January 2027, with Claude Sonnet 5.6: $4.59 of an approved $5** ([report](EVALUATION_REPORT.md)). **Nothing is approved now.** `npm run eval:ready` says which keys are set, without showing them, and estimates each stage. It sends nothing.
 
-| Stage | What it does | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 |
+| Stage | What it does | Haiku 5.5, estimate | Sonnet 5.6, **measured** | Opus 5.6, estimate |
 | --- | --- | --- | --- | --- |
-| A | 6 short calls straight to the provider: words, tools, several turns, a schema, a refusal | $0.002 | $0.04 | $0.08 |
-| B | 10 of the unseen conversations, in the real website | $0.04 | $0.82 | $1.63 |
-| C | All 50 | $0.14 | $2.79 | $5.58 |
+| A | 6 short calls straight to the provider: words, tools, several turns, a schema, a refusal | $0.002 | $0.01 | $0.03 |
+| B | 10 of the unseen conversations, in the real website | $0.01 | $0.24 | $0.50 |
+| C | All 50 | $0.05 | $0.92 | $1.85 |
+| Growth | 20 on drafting, unknown services, a booking and very long talks | $0.07 | About $1.40 | $2.80 |
 
-Estimates from 1 January 2027, not measurements. They take the text our scripted runs really sent, twice the calls, 15% more tokens and 450 tokens written per call, at prices read that day and with no discount for repeated text. That discount could take about a fifth off. A real model could still need more, so each run has its own ceiling.
+The estimates are Sonnet's measured cost at the other model's price. Another model may take more calls or write more.
 
 1. At the provider, the owner makes a key only for this, with a low spending limit and automatic reload off. That limit is the outer guard.
 2. The key goes in `.env.local`, which is never committed: `ANTHROPIC_API_KEY=`, `OPENAI_API_KEY=` or `OPENROUTER_API_KEY=`, and `VOW_DEFAULT_PROVIDER=anthropic`. Then `chmod 600 .env.local`.
-3. After a yes to an amount for one model, Claude Code writes it in [hosted.json](../evals/hosted.json), such as `"anthropic/claude-sonnet-5-6": 1.5`. It is a visible change in Git, and is used up across runs.
+3. After a yes to an amount for one model, Claude Code writes it in `.private/paid-approval.json`, such as `{"anthropic/claude-sonnet-5-6": 5}`. That file is private and never committed. **The amount is for all runs together**, and earlier spending counts: after the first round, $0.50 more means writing 5.09.
 4. Stage A: `npm run eval:smoke -- --provider anthropic --model claude-sonnet-5-6 --max-usd 0.15 --max-calls 10 --live-paid`
-5. Stage B, only if A passes: `npm run evals -- --stage B --provider anthropic --model claude-sonnet-5-6 --max-usd 1.50 --max-calls 150 --live-paid`. Stage C is the same with `--stage C`, and needs a larger amount.
+5. Stage B, only if A passes: `npm run evals -- --stage B --provider anthropic --model claude-sonnet-5-6 --max-usd 0.60 --max-calls 150 --live-paid`. Then `--stage C`, or `--stage growth`.
+6. To repeat only some cases, add `--only plain-dinner,long-chat --as a-new-name`. To go on after an interruption, add `--resume`. Finished cases are saved as they end.
+7. Afterwards, delete `.private/paid-approval.json`. **Keep `.private/paid-runs.json`**, the record of what was spent.
 
-A run stops before a call that could pass either ceiling, and at once if the provider refuses. It never moves to another provider. `npm run keys:check` looks for the keys in everything we publish, build, deploy or report.
+What protects the money: one paid run at a time; the most a call could cost is set aside, and written down, before it is sent; a dropped connection or a stopped run counts in full; a run stops before a call that could pass a ceiling, and at once if the provider refuses. It never moves to another provider. `npm run keys:check` looks for the keys in everything we publish, build, deploy or report. Conversations are kept in `.private/evals/`.
 
 ## Letting couples pay for guests
 

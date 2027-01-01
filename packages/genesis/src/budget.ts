@@ -4,22 +4,25 @@ import { providerFetch } from "./providers.ts";
 
 /**
  * Token and call budgets for one message and everything it sets off: every agent, every retry and
- * every partner's network. Fixed code counts; no model is asked. Estimates are characters / 4, and
+ * every partner's network. Fixed code counts; no model is asked. Estimates are characters / 3, and
  * the provider's own numbers replace them when it reports any.
  */
 export type TaskKind = "chat" | "tool" | "partner" | "draft";
 export interface Budgets { tasks: Record<TaskKind, { input: number; output: number; calls: number }>; workflow: { calls: number; tokens: number }; retries: number }
 
-/** Provisional ceilings, not targets: only what is used is paid for. Models that think before answering count that as output. Measure hosted models before trusting them. */
+/**
+ * Ceilings, not targets: only what is used is paid for. Models that think before answering count that as output.
+ * Measured with Claude Sonnet 5.6 on 1 January 2027: no reply came near its limit, and 12,000 of reading made long talks forget what the person had said.
+ */
 export const BUDGETS: Budgets = {
   tasks: {
-    chat: { input: 12_000, output: 3_000, calls: 12 },
+    chat: { input: 24_000, output: 3_000, calls: 12 },
     tool: { input: 12_000, output: 3_000, calls: 14 },
     partner: { input: 10_000, output: 1_500, calls: 14 },
     // The configuration of a new agent or site is longer than any answer.
     draft: { input: 16_000, output: 6_000, calls: 6 },
   },
-  workflow: { calls: 30, tokens: 80_000 },
+  workflow: { calls: 30, tokens: 160_000 },
   retries: 1,
 };
 /** No setting may go above these. */
@@ -41,7 +44,13 @@ export function readBudgets(text: string | undefined): Budgets {
   merge(next, given, ""); return next as Budgets;
 }
 
-export const estimateTokens = (value: unknown) => Math.ceil((typeof value === "string" ? value : JSON.stringify(value) ?? "").length / 4);
+/**
+ * Characters for each token. The usual 4 is for plain English. Measured on 1 January 2027 over 172 calls to Claude Sonnet 5.6,
+ * which are mostly tool descriptions and JSON, 4 counted a quarter too few. With 3 the total is right within 5 percent, and large calls come out slightly high.
+ */
+export const CHARS_PER_TOKEN = 3;
+export const tokensIn = (characters: number) => Math.ceil(characters / CHARS_PER_TOKEN);
+export const estimateTokens = (value: unknown) => tokensIn((typeof value === "string" ? value : JSON.stringify(value) ?? "").length);
 /** A limit was reached or a reply was unusable. The words are ours, so a person sees what happened and not a model's version of it. */
 export class BudgetStop extends Error { override name = "BudgetStop"; }
 interface Ticket { kind: TaskKind; input: number; output: number; open: boolean }

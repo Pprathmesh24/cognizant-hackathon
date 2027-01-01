@@ -1,4 +1,4 @@
-import { providerFetch, sha256 } from "../../../packages/genesis/src/index.ts";
+import { providerFetch, sha256, tokensIn } from "../../../packages/genesis/src/index.ts";
 import { type Paid, reserve } from "./allowance.ts";
 import type { Env } from "./env.ts";
 import { whoIs } from "./sessions.ts";
@@ -42,7 +42,7 @@ export async function modelProxy(request: Request, env: Env, target: Target): Pr
   const most = drafting ? MAX_DRAFT : MAX_OUTPUT;
   const wanted = Number(body.max_tokens ?? body.max_completion_tokens), max_tokens = Number.isInteger(wanted) && wanted > 0 ? Math.min(wanted, most) : MAX_OUTPUT;
   // Counted in full before the call, so a day's use cannot pass the limit while calls are running.
-  const tokens = env.DB.prepare("INSERT INTO usage (day, bucket, count) VALUES (?, 'tokens', ?) ON CONFLICT DO UPDATE SET count = count + excluded.count RETURNING count").bind(day, Math.ceil(text.length / 4) + max_tokens);
+  const tokens = env.DB.prepare("INSERT INTO usage (day, bucket, count) VALUES (?, 'tokens', ?) ON CONFLICT DO UPDATE SET count = count + excluded.count RETURNING count").bind(day, tokensIn(text.length) + max_tokens);
   const [all, mine, spent] = await env.DB.batch<{ count: number }>([bump("model"), bump(`model:${visitor}`), tokens]);
   if ((spent?.results[0]?.count ?? 0) > Number(env.MODEL_DAILY_TOKENS) || (all?.results[0]?.count ?? 0) > Number(env.MODEL_DAILY_LIMIT) || (mine?.results[0]?.count ?? 0) > Number(env.MODEL_VISITOR_LIMIT)) {
     return say("The free allowance for today is used up. Open Model settings and add your own key to carry on. It goes straight from your browser to your provider.", stream);

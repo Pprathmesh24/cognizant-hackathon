@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { providerFetch } from "../packages/genesis/src/providers.ts";
 import { BUDGETS, withBudget, Workflow } from "../packages/genesis/src/budget.ts";
 import { hide } from "./env-local.mjs";
-import { allow, record } from "./paid.mjs";
+import { allow, alone } from "./paid.mjs";
 
 const root = new URL("../", import.meta.url).pathname;
 const tool = (name, description, properties = {}, required = []) => ({ type: "function", function: { name, description, parameters: { type: "object", properties, required, additionalProperties: false } } });
@@ -14,10 +14,10 @@ const SYSTEM = { role: "system", content: `You help one couple with their weddin
 
 /** `real` is the network. `Client` is the official runtime's own model client, unmodified. */
 export async function smoke({ target, key, paid, real = fetch, Client }) {
-  const checks = [], seen = { cached: 0, input: 0, output: 0 }; let first = null;
+  const checks = [], seen = { cached: 0, kept: 0, input: 0, output: 0, thinking: 0 }; let first = null;
   const check = async (name, act) => { const from = Date.now(); try { const detail = await act(); checks.push({ name, ok: true, ms: Date.now() - from, ...(detail ? { detail } : {}) }); } catch (e) { checks.push({ name, ok: false, ms: Date.now() - from, detail: hide(e.message, key).slice(0, 200) }); if (/HTTP (400|401|402|403|404)|ceiling/.test(e.message)) first ??= checks.at(-1).detail; } };
   const must = (ok, why) => { if (!ok) throw new Error(why); };
-  const count = (u) => { seen.input += u?.prompt_tokens ?? 0; seen.output += u?.completion_tokens ?? 0; seen.cached += u?.prompt_tokens_details?.cached_tokens ?? 0; };
+  const count = (u) => { seen.input += u?.prompt_tokens ?? 0; seen.output += u?.completion_tokens ?? 0; seen.cached += u?.prompt_tokens_details?.cached_tokens ?? 0; seen.kept += u?.prompt_tokens_details?.cache_write_tokens ?? 0; seen.thinking += u?.completion_tokens_details?.reasoning_tokens ?? 0; };
   // Every request passes the ceiling here, whoever makes it.
   const guarded = async (url, init) => { const held = paid.before(String(init.body).length); let r; try { r = await real(url, { ...init, signal: init.signal ?? AbortSignal.timeout(90_000) }); } catch (e) { paid.after(held, null); throw e; } if (!r.ok) paid.after(held, r.status < 500 ? { prompt_tokens: 0, completion_tokens: 0 } : null); else guarded.held = held; return r; };
   const talk = async (messages, { tools = TOOLS, max = 1200, heard } = {}) => {
@@ -43,8 +43,8 @@ export async function smoke({ target, key, paid, real = fetch, Client }) {
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  const opt = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : null; }, a = allow(opt, (n) => process.argv.includes(`--${n}`)); if (a.no) { console.error(`BLOCKED: ${a.no} Nothing was sent.`); process.exit(2); }
-  const { LlmClient: Client } = await import("../vendor/agentic-web/skills/agentify-website/runtime/llm.js"), r = await smoke({ ...a, Client }); record(a.target, "A", a.paid.state);
-  for (const c of r.checks) console.log(`${c.ok ? "PASS" : "FAIL"}  ${c.name}${c.ok ? "" : `: ${c.detail}`}`); console.log(`${r.used.calls} calls, ${r.used.input} tokens read (${r.used.cached} of them kept by the provider), ${r.used.output} written, $${r.used.usd.toFixed(5)}`);
+  const opt = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : null; }, a = allow(opt, (n) => process.argv.includes(`--${n}`)); if (a.no) { console.error(`BLOCKED: ${a.no} Nothing was sent.`); process.exit(2); } if (!alone()) { console.error("BLOCKED: another paid run is going on. Nothing was sent."); process.exit(2); }
+  const { LlmClient: Client } = await import("../vendor/agentic-web/skills/agentify-website/runtime/llm.js"), r = await smoke({ ...a, Client }); a.finish();
+  for (const c of r.checks) console.log(`${c.ok ? "PASS" : "FAIL"}  ${c.name}${c.ok ? "" : `: ${c.detail}`}`); console.log(`${r.used.calls} calls, ${r.used.input} tokens read (${r.used.cached} of them kept by the provider), ${r.used.output} written (${r.used.thinking} of them thinking), $${r.used.usd.toFixed(5)}`);
   mkdirSync(`${root}reports`, { recursive: true }); writeFileSync(`${root}reports/smoke-${a.target.name}.json`, JSON.stringify({ at: new Date().toISOString(), kind: "live, hosted, paid: stage A", ...r }, null, 2)); process.exit(r.ok ? 0 : 1);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { priceOf, providerAt, providerFetch, providerOfKey, PROVIDERS, toMessages, toOpenRouter, toResponses } from "../../packages/genesis/src/index.ts";
+import { fitContext, priceOf, providerAt, providerFetch, providerOfKey, PROVIDERS, toMessages, toOpenRouter, toResponses } from "../../packages/genesis/src/index.ts";
 // @ts-expect-error the official runtime is plain JavaScript
 import { LlmClient } from "../../vendor/agentic-web/skills/agentify-website/runtime/llm.js";
 
@@ -25,6 +25,18 @@ describe("Anthropic", () => {
     expect(sent.body.messages).toEqual([{ role: "user", content: [{ type: "text", text: "How many?" }] }, { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "get_totals", input: { day: "x" } }, { type: "tool_use", id: "t2", name: "get_totals", input: {} }] }, { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: '{"n":80}' }, { type: "tool_result", tool_use_id: "t2", content: "(nothing)" }] }]);
     expect(words.join("")).toBe("Let me look – é."); expect(r).toMatchObject({ content: "Let me look – é.", finishReason: "tool_calls", model: "claude-x", toolCalls: [{ id: "c1", function: { name: "get_totals", arguments: '{"day":"a"}' } }, { id: "c2", function: { arguments: "{}" } }] });
     expect(r.usage).toMatchObject({ prompt_tokens: 130, completion_tokens: 42, prompt_tokens_details: { cached_tokens: 100, cache_write_tokens: 20 } });
+  });
+  const thought = { type: "thinking", thinking: "", signature: "sealed" }, asked = (more: any[] = []) => [{ role: "system", content: "s" }, { role: "user", content: "q" }, { role: "assistant", content: "Looking.", tool_calls: [{ id: "c1", type: "function", function: { name: "get_totals", arguments: "{}" }, extra_content: { anthropic: { thinking: [thought] } } }] }, { role: "tool", tool_call_id: "c1", name: "get_totals", content: '{"n":80}' }, ...more];
+  it("gets its own thoughts back with the call they led to, and only inside that turn", async () => {
+    const { r } = await ask(A, () => events([claude[0], { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } }, { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "sea" } }, { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "led" } }, { type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "c1", name: "get_totals", input: {} } }, { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 9, output_tokens_details: { thinking_tokens: 7 } } }, { type: "message_stop" }]));
+    expect(r.toolCalls[0].extra_content).toEqual({ anthropic: { thinking: [thought] } }); expect(r.usage.completion_tokens_details.reasoning_tokens).toBe(7);
+    expect(toMessages({ model: "m", messages: asked() }).messages[1].content.map((c: any) => c.type)).toEqual(["thinking", "text", "tool_use"]); expect(toMessages({ model: "m", messages: asked() }).messages[1].content[0]).toEqual(thought);
+    expect(JSON.stringify(toMessages({ model: "m", messages: asked([{ role: "assistant", content: "80." }, { role: "user", content: "Thanks" }]) }))).not.toContain("sealed");
+  });
+  it("gets none once the conversation was shortened, and is asked once more without them if it refuses them", async () => {
+    const long = asked(); long[3].content = JSON.stringify({ list: Array.from({ length: 400 }, (_, i) => `line ${i} of a long answer`) }); const fit = fitContext({ messages: long }, 1500); expect(fit.steps.length).toBeGreaterThan(0); expect(JSON.stringify(fit.messages)).not.toContain("sealed"); expect(JSON.stringify(long)).toContain("sealed");
+    const sent: string[] = [], send = (why: string) => providerFetch((async (_: any, init: any) => { sent.push(init.body); return sent.length === 1 ? Response.json({ error: { message: why } }, { status: 400 }) : Response.json({ content: [{ type: "text", text: "80" }], stop_reason: "end_turn", usage: {} }); }) as any)(`${A}/chat/completions`, { method: "POST", body: JSON.stringify({ model: "m", messages: asked() }) });
+    expect((await send("Invalid `signature` in `thinking` block")).ok).toBe(true); expect(sent).toHaveLength(2); expect(sent[0]).toContain("sealed"); expect(sent[1]).not.toContain("sealed"); sent.length = 0; expect((await send("max_tokens is too large")).status).toBe(400); expect(sent).toHaveLength(1);
   });
   it("is never told which tool to use, which its newest models refuse, and thinks less when there is little room", () => {
     const b = { model: "m", messages: talk, tools, tool_choice: { type: "function", function: { name: "get_totals" } } }; expect(toMessages(b)).not.toHaveProperty("tool_choice"); expect(toMessages(b)).not.toHaveProperty("output_config"); expect(toMessages({ ...b, max_tokens: 800 }).output_config).toEqual({ effort: "low" }); expect(toMessages({ ...b, tool_choice: "none" }).tool_choice).toEqual({ type: "none" });

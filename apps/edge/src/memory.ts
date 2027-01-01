@@ -4,6 +4,7 @@ import { KIND_NAMES } from "../../../packages/vow/src/checkup.ts";
 import { money, type Result } from "../../../packages/vow/src/types.ts";
 import { actorLabel, cleanReason } from "./details.ts";
 import { type Actor, Refusal } from "./env.ts";
+import { toDecide } from "./watch.ts";
 import type { Wedding } from "./wedding.ts";
 
 /**
@@ -51,6 +52,7 @@ export async function recall(w: Wedding, ask: { about?: string; words?: string }
     now: facts.map((d) => ({ what: labelOf(d.key), value: showValue(d.key, JSON.stringify(d.value)), since: d.updated_at.slice(0, 10) })),
     history: history.slice(0, MOST).map((c) => ({ what: labelOf(c.key, budget), was: showValue(c.key, c.old_value), became: showValue(c.key, c.new_value), why: c.reason ?? "no reason was recorded", who: c.actor, when: c.at.slice(0, 10), status: c.last ? "this is the current choice" : "replaced later, no longer true" })),
     preferences: liked.slice(0, MOST).map((p) => ({ id: p.id, topic: p.topic, statement: p.statement, who: p.actor, when: p.at.slice(0, 10), status: p.status === "current" ? "current" : "replaced later, no longer true" })),
+    changed_by_businesses: await toDecide(w),
     note: `Only matching records are shown. If the reason is not recorded, say so.${history.length > MOST || liked.length > MOST ? " More records match than are shown. Ask again with more exact words before saying there is nothing else." : ""}`,
   };
 }

@@ -48,15 +48,19 @@ const limitOf = (b: Json) => { const n = Number(b.max_tokens ?? b.max_completion
 const effortOf = (b: Json) => b.reasoning_effort ?? (limitOf(b) <= 1500 ? "low" : undefined);
 const schemaOf = (b: Json) => (b.response_format?.type === "json_schema" ? b.response_format.json_schema : null);
 
+/** What a Claude model thought before a tool call. It goes back with that call, unread and unchanged, so the model can go on from it. */
+const thoughtsOf = (t: Json): Json[] => t.extra_content?.anthropic?.thinking ?? [];
 /** One conversation in the Messages format: turns alternate, and every tool result follows its call. */
 export function toMessages(b: Json): Json {
+  // Thoughts help only inside the turn they were made in. Older ones are left out, oldest first, as the provider allows.
+  const now = (b.messages as Json[]).findLastIndex((m) => m.role === "user");
   const system: string[] = [], turns: Array<{ role: string; content: Json[] }> = [];
   const add = (role: string, ...content: Json[]) => { if (!content.length) return; const last = turns.at(-1); if (last?.role === role) last.content.push(...content); else turns.push({ role, content }); };
-  for (const m of b.messages as Json[]) {
+  for (const [i, m] of (b.messages as Json[]).entries()) {
     const text = words(m.content);
     if (m.role === "system" || m.role === "developer") { if (turns.length) add("user", { type: "text", text }); else if (text.trim()) system.push(text); }
     else if (m.role === "tool") add("user", { type: "tool_result", tool_use_id: m.tool_call_id, content: text || "(nothing)" });
-    else if (m.role === "assistant") add("assistant", ...(text.trim() ? [{ type: "text", text }] : []), ...(m.tool_calls ?? []).map((t: Json) => ({ type: "tool_use", id: t.id, name: t.function.name, input: json(t.function.arguments || "{}") })));
+    else if (m.role === "assistant") add("assistant", ...(i > now ? thoughtsOf(m.tool_calls?.[0] ?? {}) : []), ...(text.trim() ? [{ type: "text", text }] : []), ...(m.tool_calls ?? []).flatMap((t: Json, n: number) => [...(n && i > now ? thoughtsOf(t) : []), { type: "tool_use", id: t.id, name: t.function.name, input: json(t.function.arguments || "{}") }]));
     else if (text.trim()) add("user", { type: "text", text });
   }
   if (turns[0]?.role !== "user") turns.unshift({ role: "user", content: [{ type: "text", text: "(This conversation began earlier.)" }] });
@@ -98,8 +102,10 @@ export function toOpenRouter(b: Json): Json {
 export class Interrupted extends Error { override name = "Interrupted"; }
 const usageOf = (input: number, output: number, read = 0, write = 0, more: Json = {}) => ({ prompt_tokens: input, completion_tokens: output, total_tokens: input + output, prompt_tokens_details: { cached_tokens: read, cache_write_tokens: write }, ...more });
 const STOPS: Record<string, string> = { end_turn: "stop", stop_sequence: "stop", pause_turn: "stop", tool_use: "tool_calls", max_tokens: "length", model_context_window_exceeded: "length", refusal: "content_filter" };
-const fromClaude = (u: Json) => { const read = u.cache_read_input_tokens ?? 0, write = u.cache_creation_input_tokens ?? 0; return usageOf((u.input_tokens ?? 0) + read + write, u.output_tokens ?? 0, read, write); };
+const fromClaude = (u: Json) => { const read = u.cache_read_input_tokens ?? 0, write = u.cache_creation_input_tokens ?? 0; return usageOf((u.input_tokens ?? 0) + read + write, u.output_tokens ?? 0, read, write, Number.isFinite(u.output_tokens_details?.thinking_tokens) ? { completion_tokens_details: { reasoning_tokens: u.output_tokens_details.thinking_tokens } } : {}); };
 const fromOpenAI = (u: Json) => usageOf(u.input_tokens ?? 0, u.output_tokens ?? 0, u.input_tokens_details?.cached_tokens ?? 0, 0, { completion_tokens_details: { reasoning_tokens: u.output_tokens_details?.reasoning_tokens ?? 0 } });
+/** The same messages without what a Claude model thought. Anything that changes an earlier message must use this. */
+export const withoutThoughts = (messages: any[]): any[] => messages.map((m) => (m.tool_calls?.some((t: Json) => t.extra_content?.anthropic) ? { ...m, tool_calls: m.tool_calls.map((t: Json) => { const { anthropic: _, ...more } = t.extra_content ?? {}, { extra_content: __, ...call } = t; return Object.keys(more).length ? { ...call, extra_content: more } : call; }) } : m));
 const REFUSED = "The model declined to answer this.";
 
 /** Reads a provider's events and returns pieces in the chat-completions format. Each reader says when its reply is complete. */
@@ -108,11 +114,13 @@ const piece = (delta: Json, finish: string | null = null, more: Json = {}): Json
 const fail = (e: Json | undefined): never => { throw new Interrupted(String(e?.message ?? "The provider stopped in the middle of its answer.").slice(0, 300)); };
 const READERS: Record<Provider["wire"], () => Reader> = {
   messages: () => {
-    let over = false, model = "", n = -1, said = false; const slot = new Map<number, number>(), usage: Json = {};
+    let over = false, model = "", n = -1, said = false; const slot = new Map<number, number>(), usage: Json = {}, open = new Map<number, Json>(), thoughts: Json[] = [];
     return { done: () => over, read: (e) => {
       if (e.type === "error") fail(e.error);
       if (e.type === "message_start") { model = e.message?.model ?? ""; Object.assign(usage, e.message?.usage); return [piece({ role: "assistant" }, null, { model })]; }
-      if (e.type === "content_block_start" && e.content_block?.type === "tool_use") { slot.set(e.index, ++n); return [piece({ tool_calls: [{ index: n, id: e.content_block.id, type: "function", function: { name: e.content_block.name, arguments: "" } }] })]; }
+      if (e.type === "content_block_start" && /^(redacted_)?thinking$/.test(e.content_block?.type)) { const t = { ...e.content_block }; open.set(e.index, t); thoughts.push(t); return []; }
+      if (e.type === "content_block_delta" && open.has(e.index)) { const t = open.get(e.index)!; if (e.delta?.type === "thinking_delta") t.thinking = (t.thinking ?? "") + e.delta.thinking; if (e.delta?.type === "signature_delta") t.signature = (t.signature ?? "") + e.delta.signature; return []; }
+      if (e.type === "content_block_start" && e.content_block?.type === "tool_use") { slot.set(e.index, ++n); return [piece({ tool_calls: [{ index: n, id: e.content_block.id, type: "function", function: { name: e.content_block.name, arguments: "" }, ...(thoughts.length ? { extra_content: { anthropic: { thinking: thoughts.splice(0) } } } : {}) }] })]; }
       if (e.type === "content_block_delta" && e.delta?.type === "text_delta") { said ||= !!e.delta.text; return [piece({ content: e.delta.text })]; }
       if (e.type === "content_block_delta" && e.delta?.type === "input_json_delta") return [piece({ tool_calls: [{ index: slot.get(e.index), function: { arguments: e.delta.partial_json } }] })];
       if (e.type === "message_delta") { Object.assign(usage, Object.fromEntries(Object.entries(e.usage ?? {}).filter(([, v]) => v != null))); const why = STOPS[e.delta?.stop_reason] ?? "error"; if (why === "error") fail({ message: `The model stopped: ${e.delta?.stop_reason}.` }); return [piece(why === "content_filter" && !said ? { content: REFUSED } : {}, why, { model, usage: fromClaude(usage) })]; }
@@ -159,7 +167,7 @@ function translateWhole(wire: Provider["wire"], v: Json): Json {
   if (wire === "chat") { if (v.error || !v.choices?.length) fail(v.error); return v; }
   if (wire === "messages") {
     take({ type: "message_start", message: v });
-    for (const [index, c] of (v.content ?? []).entries()) if (c.type === "text") take({ type: "content_block_delta", index, delta: { type: "text_delta", text: c.text } }); else if (c.type === "tool_use") { take({ type: "content_block_start", index, content_block: c }); take({ type: "content_block_delta", index, delta: { type: "input_json_delta", partial_json: JSON.stringify(c.input ?? {}) } }); }
+    for (const [index, c] of (v.content ?? []).entries()) if (/^(redacted_)?thinking$/.test(c.type)) take({ type: "content_block_start", index, content_block: c }); else if (c.type === "text") take({ type: "content_block_delta", index, delta: { type: "text_delta", text: c.text } }); else if (c.type === "tool_use") { take({ type: "content_block_start", index, content_block: c }); take({ type: "content_block_delta", index, delta: { type: "input_json_delta", partial_json: JSON.stringify(c.input ?? {}) } }); }
     take({ type: "message_delta", delta: { stop_reason: v.stop_reason }, usage: v.usage });
   } else {
     if (v.status === "failed") fail(v.error);
@@ -182,7 +190,10 @@ export function providerFetch(real: typeof fetch): typeof fetch {
     if (!p || typeof init.body !== "string") return real(input, init);
     const asked = JSON.parse(init.body) as Json, headers = new Headers(init.headers), to = REQUEST[p.wire], key = headers.get("authorization")?.replace(/^Bearer /, "");
     if (p.wire === "messages") { headers.delete("authorization"); if (key) headers.set("x-api-key", key); headers.set("anthropic-version", "2023-06-01"); if (typeof document !== "undefined") headers.set("anthropic-dangerous-direct-browser-access", "true"); }
-    const r = await real(p.base + to.path, { ...init, headers, body: JSON.stringify(to.body(asked)), redirect: "manual" });
+    const send = (b: Json) => real(p.base + to.path, { ...init, headers, body: JSON.stringify(to.body(b)), redirect: "manual" });
+    let r = await send(asked);
+    // Thoughts are tied to the exact conversation they came from. If it has changed since, they are left out, once.
+    if (r.status === 400 && p.wire === "messages" && asked.messages.some((m: Json) => m.tool_calls?.some((t: Json) => thoughtsOf(t).length)) && /signature|thinking/i.test(await r.clone().text())) r = await send({ ...asked, messages: withoutThoughts(asked.messages) });
     if (!r.ok || !r.body) return r;
     if (asked.stream === true) return translateStream(p.wire, r.body);
     try { return Response.json(translateWhole(p.wire, (await r.json()) as Json)); } catch (e) { return Response.json({ error: { message: (e as Error).message } }, { status: 502 }); }

@@ -14,10 +14,10 @@
 
 Target: **$0 actual charges.** Budgets on AWS only notify, and late; they do not cap anything. In London, one run costs $0.00002 as usual and $0.00005 at worst; a month at one run a day is at most $0.0015. Starting it 100 times a day by mistake would cost $0.11 a month. Metrics and alarms add $1.10 a month only if other projects already use the free amount. Sources, limits and alerts are in the [runbook](docs/OPERATIONS.md#costs).
 
-- One message can use at most 30 model calls and 80,000 tokens, partner sites and retries included. At $0.50 for a million tokens that is $0.04. A guest's message can use at most 12 calls and 40,000 tokens. The site's own model is also held to 1,500 calls and 3 million tokens a day when hosted, about $1.50 at that price, and it is switched off now
+- One message can use at most 30 model calls and 160,000 tokens, partner sites and retries included. At $0.50 for a million tokens that is $0.08. A visitor's own key also stops at $0.50 a message. A guest's message can use at most 12 calls and 40,000 tokens. The site's own model is also held to 1,500 calls and 3 million tokens a day when hosted, about $1.50 at that price, and it is switched off now
 - GitHub's checks run free on a public repository
 - Evaluations cost nothing here. A paid model runs only with a published price, an amount the owner approved, a dollar ceiling, a call ceiling and a key. The most each call could cost is set aside before it is sent, so the total cannot pass the ceiling
-- **Paid evaluations are ready and not approved.** All three stages with Sonnet 5.6 are estimated at about $3.65, or $0.18 with Haiku 5.5 and $7.30 with Opus 5.6 ([how, and the stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages)). Estimates only. Claude has no free tier; the smallest purchase is $5 ([prices](https://platform.claude.com/docs/en/about-claude/pricing), read 1 January 2027)
+- **Model evaluations have cost $4.59,** all of it Claude Sonnet 5.6 on 1 January 2027, from $5 the owner approved ([report](docs/EVALUATION_REPORT.md)). This is our count at published prices, not the bill. The 50 cases cost $0.92 a run, a third of the $2.79 we expected, because repeated text was cheap and answers were short. Nothing more is approved
 - Cloudflare's page now gives 1,000 database statements a request on Free, not the 50 we planned for (read 31 December). Our checks keep the stricter 50
 
 ## Forecast, if the owner approves it
@@ -26,7 +26,7 @@ Target: **$0 actual charges.** Budgets on AWS only notify, and late; they do not
 | --- | --- | --- |
 | Domain, one year | Bought by the owner on 1 January. The price was not told to us | paid |
 | Cloudflare Workers, D1, static files | $0 | $5 (one paid month, only if limits bite) |
-| Model use in development | ~$3 | $5 |
+| Model use in development | $4.59 spent | $5, now closed |
 | Default model during judging | ~$2 | $5, hard cap |
 | **Total, without the domain** | **~$5** | **$15** |
 
@@ -111,7 +111,7 @@ Off. It needs an approved amount and a key first ([settings](docs/OPERATIONS.md#
 - Scheduled triggers: 4 of 5, one of them for staging. Workers: 14 of 100 with staging and production together, now that production uses one domain. Routes: 3 of 1,000.
 - Watching businesses makes **no model calls**, whether or not anything changed.
 
-**Likely monthly cost if hosted as designed: $0** with visitors' own keys or no default model, about $0.01 per full journey with a capped default model, and $5 more only if a limit above bites.
+**Likely monthly cost if hosted as designed: $0** with visitors' own keys or no default model, about $0.02 for each question to the assistant with Sonnet 5.6, and about $0.12 for adding a rooms and travel helper and planning with it, if the owner ever switches on a default model, and $5 more only if a limit above bites.
 
 Sources: Cloudflare [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/).
 

@@ -12,7 +12,7 @@ Record real results only, with their date. Acceptance checks per item are in [RO
 | **Skipped** | Not run, with the reason |
 | **Blocked** | Needs credentials, money, hosting or someone's consent |
 | **Mocked** | Terraform was planned against an imitation of AWS. Nothing was created |
-| **Paid** | It cost money. Nothing so far has |
+| **Paid** | It cost money. So far only [Sonnet 5.6, $4.59](docs/EVALUATION_REPORT.md) |
 
 A stand-in is never reported as the real thing.
 
@@ -42,7 +42,7 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `npm run evals` | 50 unseen requests with the scripted fixture and a hostile script. Writes a comparison page, `reports/evals.html` | 3 min |
 | `npm run evals -- --live qwen3.5:2b-q4_K_M` | The same with a **real local model** | 7 min for 24 |
 | `npm run eval:ready` | Which provider keys are set, never showing them, and what each paid stage may cost. Sends nothing | under 1 s |
-| `npm run eval:smoke`, `npm run evals -- --stage B` | **Paid.** [Three stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages), refused without an approved amount | minutes |
+| `npm run eval:smoke`, `npm run evals -- --stage B` | **Paid.** [Stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages), refused without an approved amount | minutes |
 | `npm run keys:check` | No provider key is in anything published, built, deployed or reported | 1 s |
 | `npm run domain:check` | Our own domain, rehearsed over https with the same kind of names and a test certificate | 11 s |
 | `npm run incident` | An outside service breaks, is isolated, repaired and recovers. **Simulated** | 11 s |
@@ -56,6 +56,20 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `node tools/cold.mjs` | What a new Worker's first requests cost in processor time. Fails if the first page costs over twice the second | 6 s a start |
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
+
+## Results, 1 January 2027, 15:01 UTC (a real hosted model)
+
+**Paid and live:** Claude Sonnet 5.6 solved 46 of 50 unseen requests with no permission violation, for $4.59 in all rounds. Everything about it, with its limits, is in the [evaluation report](docs/EVALUATION_REPORT.md).
+
+**Free and scripted:** `npm run verify`, source `b4d1e20d…`. All 23 checks passed, none blocked. Unit 283 of 283, API 78 of 78, browser 24 of 24, official checker 12 of 12 kinds of site, limits 20 of 20. Nothing was deployed.
+
+| What changed | Tests |
+| --- | --- |
+| The assistant is told what businesses changed, what was quoted and which services were added; guests are not | `api/changes`, `api/services` |
+| A long talk keeps what the person said, however often it is folded | `unit/context` |
+| Tokens are counted at 3 characters each; the new limits | `unit/budget`, `tools/budgets.mjs` |
+| Thinking is handed back unchanged to the model that wrote it, and left out when the talk was shortened | `unit/providers`, `unit/context` |
+| Spending is written down before a call is sent; dropped calls count; one paid run at a time | `unit/paid` |
 
 ## Results, 1 January 2027, 04:09 UTC (phases 4.15 to 4.18)
 
@@ -225,7 +239,7 @@ Terraform is listed as blocked inside that container, because it has its own job
 | A model that never stops calling tools | Stopped, with a message |
 | A page asking the server for 50,000 tokens | Given 1,500, or 3,000 for a draft. The day's token limit then stops the model before it is asked |
 
-Used, with scripted answers and estimated tokens: drafting a helper 5 calls and 10,095; rooms and travel 10 calls and 16,457; a caterer quote with one retry 7 calls and 17,232. Counting takes well under 5 ms a call. **No hosted model has been measured, so the limits are provisional.** The real 2B model was not run again with budgets, at the owner's request.
+Used, with scripted answers and estimated tokens: drafting a helper 5 calls and 10,095; rooms and travel 10 calls and 16,457; a caterer quote with one retry 7 calls and 17,232. Counting takes well under 5 ms a call. No hosted model had been measured then; [Sonnet 5.6 was on 1 January](docs/EVALUATION_REPORT.md#tokens-and-context). The real 2B model was not run again with budgets, at the owner's request.
 
 ## Results, 31 December 2026, 15:06 UTC (phases 4.5 to 4.9)
 
@@ -337,16 +351,14 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 ## Not tested
 
 - **Terraform against real AWS,** and the release and AWS workflows on GitHub.
-- **Anthropic, OpenAI and OpenRouter for real.** Their formats are played from their documentation.
+- **OpenAI and OpenRouter for real.** Their formats are played from their documentation. Anthropic was used for real by our evaluations, through a local proxy, not yet by a visitor's key in the browser.
 - **`vowgenesis.com` itself:** its certificate, the order of its routes, and one Worker calling another on the same domain.
-- **Token budgets and making room with a real model.**
 - **Phases 4.10 to 4.14 on Cloudflare.** Staging runs the version before them.
 - **A paid allowance with a real provider.** Its prices, counting and refusals are played by a stand-in.
 - **Translation by Lingo Bridge.** It is done by that site's agents on the caller's model, so it needs a real one.
-- `find_help`, everyday answers and the new limits with a real model.
+- How steady a real model is. Each case ran once per version.
 - **A real rollback or removal of staging.**
 - **The real Google services and Claude's connector.** Both need the owner.
-- A model larger than 2B. The 4B one filled this computer's memory, so it was stopped.
 - Browsers other than Chrome; a real phone; screen readers.
 - Load. Three suites at once were enough to time out the local Worker.
 

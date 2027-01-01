@@ -64,7 +64,7 @@
 | 58 | The evaluation container runs without Docker's system-call filter, but with no network, root or capabilities | The official checker refuses to run Chrome without its own sandbox, and the filter blocks that sandbox | Turning Chrome's sandbox off, or changing the checker |
 | 59 | Money, dates and London time are formatted by our own small functions, checked against the built-in ones | The built-in ones load language data on first use. That took 12 to 40 ms in each new Worker, against a limit of 10 | Paying $5 a month. Keeping Workers warm, which cannot be promised |
 | 60 | The guest list crosses from the database as one compact value. Vow's and the businesses' own sites are built once per Worker. Wedding data is still read fresh on every request | Less to unpack, with nothing private or stale kept between requests | Caching weddings |
-| 61 | A paid evaluation needs the owner's figure in [hosted.json](evals/hosted.json) as well as the command's own ceilings. It is 0 now | A key and a typed command should not be enough to spend. Since 1 January an amount is used up across runs | Trusting the command line |
+| 61 | A paid evaluation needs the owner's figure as well as the command's own ceilings. Since 1 January it is written in a private file, never in Git, and nothing is approved now | A key and a typed command should not be enough to spend. Since 1 January an amount is used up across runs | Trusting the command line |
 | 62 | An ended demo gives its address back within minutes, at most four at a time. A kept wedding is never cleaned up. Demos still last 21 days | Staging has 6 addresses. Without this it would be full after six demos | Shorter demos, which the owner has not agreed. Taking addresses from kept weddings |
 | 63 | One timer does the watching, the giving back and the daily clean-up | Five timers are free for the whole account | A timer for each |
 | 64 | Closing a website for a while is separate from deleting it. It stops visitors, files, MCP and other sites, and keeps the data | Couples want privacy without losing work | Deletion only |
@@ -84,6 +84,11 @@
 | 78 | The owner's keys in `.env.local` are read only by the evaluation tools, never put in the environment, and looked for in everything we build or publish | A key in the environment is inherited by every program started | Loading the file everywhere |
 | 79 | Room is made in a long conversation by fixed rules, and only when it is needed | No cost, the same result each time, and no summary that can invent a fact. Leaving fitting calls alone keeps repeated text cheap | A model that writes summaries. Always sending less |
 | 80 | The idea of shorter demos is withdrawn. They last 21 days | The owner's decision. With a domain there is no fixed number of addresses | Three-day demos |
+| 81 | **Claude Sonnet 5.6 is our first baseline model** | The owner's choice, and [it solved 46 of 50](docs/EVALUATION_REPORT.md) with no violation, at about $0.02 a success. It is what we test with. No default model is switched on for visitors | Opus now: twice the price, and no measured need. Haiku now: a twentieth of the price, but not tested |
+| 82 | Sending some tasks to Opus or Haiku waits for a measured comparison | One model is simpler, and keeps repeated text cheap | Choosing by guess |
+| 83 | The couple's assistant may read 24,000 tokens a call, and a whole message may use 160,000 | At 12,000 a long talk lost what the couple had said. Only what is used is paid for | Shorter talks. Less context to save money |
+| 84 | Older turns are folded in blocks by our page, before the official runtime drops them | Nothing the person said in short messages is lost, and the runtime stays unmodified | Editing the vendored runtime. A model that writes summaries |
+| 85 | The assistant is told what businesses have changed, what was quoted and which services were added | It said there was no change when there was one. The facts were recorded, but no tool showed them | Telling it in its instructions |
 
 ## Experimental, not decided
 
@@ -95,7 +100,7 @@ Nothing here blocks local work.
 
 1. **Production on `vowgenesis.com`.** Ready, with [its steps](docs/OPERATIONS.md#our-own-domain). It needs two DNS records and two more Wrangler permissions from the owner, then a yes to the plan.
 2. **Updating staging.** It runs commit `eeb44f4`, so it gives no addresses back and can fill up after six demos. With production live this matters less.
-3. **Spending on models.** None is approved. [Three stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages), each with its own estimate. The couple's allowance also needs an amount and a key before it can be real.
+3. **Spending on models.** $4.59 of the approved $5 is spent, and the approval is withdrawn. Nothing more is approved. [What we would run next](docs/EVALUATION_REPORT.md#recommended-next). The couple's allowance also needs an amount and a key before it can be real.
 4. **Final name.** Vow is a working name. [An AI wedding planner on the App Store](https://apps.apple.com/us/app/-/id6760184714) already uses it.
 5. **Google credentials**, to try the live Calendar, Drive and Sheets adapters.
 6. **AWS.** An account, then a yes to the billing bootstrap, then a separate yes to the workload.

@@ -12,7 +12,7 @@
 | Agents generated as JSON | **Tested** | [compiler.ts](../packages/genesis/src/compiler.ts) `compileSite`, `checkCompiled`; [blueprint.ts](../packages/genesis/src/blueprint.ts) | `unit/genesis`, official checker on 12 kinds of site | Agents are chosen and described by a draft. Their safety rules are fixed text |
 | Network created and changed | **Tested** | [wedding.ts](../apps/edge/src/wedding.ts) `propose`, `approveProposal`, `compile` | `api/access`, `browser/growth` | The network is compiled from records on each request. There is no list of old versions to browse |
 | Noticing a need | **Partial** | [growth.ts](../packages/genesis/src/growth.ts), [expansion.ts](../packages/vow/src/expansion.ts) | `unit/genesis`, `browser/growth` | **Only rooms and travel are noticed automatically.** Everything else starts with the couple asking or adding a service |
-| Finding what can already help | **Tested** | [reuse.ts](../packages/genesis/src/reuse.ts) `whatFits`, [edge reuse.ts](../apps/edge/src/reuse.ts) `findHelp` | `unit/reuse`, `api/reuse` | It matches words. A real model has not been measured with it |
+| Finding what can already help | **Tested** | [reuse.ts](../packages/genesis/src/reuse.ts) `whatFits`, [edge reuse.ts](../apps/edge/src/reuse.ts) `findHelp` | `unit/reuse`, `api/reuse` | It matches words |
 | Reusing existing partners first | **Tested** | [growth.ts](../packages/genesis/src/growth.ts): nothing, ordinary software, existing agent, then a new helper | `unit/genesis`, `browser/growth` | |
 | Tools bound at run time | **Tested** | [tools.ts](../packages/genesis/src/tools.ts) `readContract`, `toolNames`; [services.ts](../apps/edge/src/services.ts) | `api/services`, `browser/connections`, `browser/sites` | MCP services that need a sign-in are refused |
 | Screens built from a schema | **Tested** | [tools.ts](../packages/genesis/src/tools.ts) `formFields`, [connections.tsx](../apps/shell/src/connections.tsx) | `browser/connections`, `browser/sites` | Forms and readable answers. No charts or custom layouts |
@@ -22,8 +22,8 @@
 | Outside agents: other people's agentic sites | **Tested against two real sites** | [visit.ts](../apps/shell/src/visit.ts), [tools.ts](../packages/genesis/src/tools.ts) `sharedActions` | `browser/sites`; [`npm run test:interop`](../TESTING.md#two-independent-sites) | One is a full round trip. The other shares only a list; its translations need a real model |
 | Calls in both directions | **Tested**, hosted too | [keys.ts](../apps/edge/src/keys.ts), [worker.mjs](../partners/juniper/src/worker.mjs) | `browser/interop`: 80, 83, 250; `api/access` | Juniper is ours, though it shares no code. No outside site has called us |
 | Memory that lasts | **Tested** | [memory.ts](../apps/edge/src/memory.ts), [details.ts](../apps/edge/src/details.ts) | `api/memory`, `tools/restart-check.mjs` | Months are simulated by the clock |
-| Different model providers | **Tested** with their published formats, **unverified** for real | [providers.ts](../packages/genesis/src/providers.ts) | `unit/providers`, `browser/growth` | No real provider has been called. [Stage A](OPERATIONS.md#paid-evaluations-in-three-stages) is ready |
-| Long conversations | **Tested**, scripted | [context.ts](../packages/genesis/src/context.ts), [budget.ts](../packages/genesis/src/budget.ts) | `unit/context`, `tools/budgets.mjs` | How well a real model works after room is made. Records are looked up by shared words, not meaning |
+| Different model providers | **Tested**: Anthropic for real, the others with their published formats | [providers.ts](../packages/genesis/src/providers.ts) | `unit/providers`, `browser/growth` | OpenAI and OpenRouter have not been called for real |
+| Long conversations | **Tested**, with Sonnet 5.6 too | [context.ts](../packages/genesis/src/context.ts), [budget.ts](../packages/genesis/src/budget.ts) | `unit/context`, `tools/budgets.mjs` | Long messages are not kept word for word once old. Records are looked up by shared words, not meaning |
 | Permissions with an end | **Tested** | [passes.ts](../apps/edge/src/passes.ts), [oauth.ts](../apps/edge/src/oauth.ts), grants in [wedding.ts](../apps/edge/src/wedding.ts) | `api/changes`, `api/mcp`, `api/access` | |
 | Taking permission back | **Tested**, hosted too | The same files; checked on every call | `api/mcp`, `api/access`, `browser/interop` | |
 | Noticing outside change | **Tested** | [watch.ts](../apps/edge/src/watch.ts), [notices.ts](../apps/edge/src/notices.ts), `contractChanges` | `api/changes`, `api/breaker` | A site's shared tools are read again when used, not on a timer |
@@ -32,7 +32,7 @@
 
 ### Simulated or fixed on purpose
 
-- The assistant in every default run is a script, labelled on screen. The last real model was a small local one ([results](../TESTING.md#a-real-local-model)).
+- The assistant in every default run is a script, labelled on screen. Real models: [Claude Sonnet 5.6](EVALUATION_REPORT.md), and before it [a small local one](../TESTING.md#a-real-local-model).
 - The five businesses, their prices and bookings are invented. Their rules, stock and signatures are real code.
 - Google runs against our own stand-in.
 - Nothing in `packages/genesis` knows about weddings, flowers, dishes or languages. A test fails if a wedding word appears there.
@@ -64,7 +64,7 @@ Both networks are saved by the tests in `reports/networks/`. Nothing is deployed
 
 ## What to do next, by value
 
-1. Measure a capable hosted model with new wording, in [three stages](OPERATIONS.md#paid-evaluations-in-three-stages). Needs an approved amount.
+1. Run the hardest cases several times, to see how steady a real model is. [Sonnet 5.6 drafted the right helper, or rightly none, in 6 of 6 cases](EVALUATION_REPORT.md), once each. Needs a new approved amount.
 2. Changing the design in plain words (Phase 5).
 3. Outside MCP services that need a sign-in.
 4. More needs noticed by rules, once real couples show which.

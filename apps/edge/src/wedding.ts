@@ -17,6 +17,7 @@ import { actorLabel, recordChange } from "./details.ts";
 import { clientCode } from "./keys.ts";
 import { anyPass, getPickupSheet, reportPickup, reviewPickup } from "./passes.ts";
 import { draftService, servicesView } from "./services.ts";
+import { toDecide } from "./watch.ts";
 import { saveTasting } from "./workspace.ts";
 import { type Actor, type Env, originOf, Refusal } from "./env.ts";
 import { madeUp, pickLabel, settle } from "./addresses.ts";
@@ -288,9 +289,9 @@ export const WEDDING_REVIEWS: Record<string, (call: Call) => Promise<Review>> = 
 type Handler = (call: Call) => Promise<Result>;
 
 export const WEDDING_HANDLERS: Record<string, Handler> = {
-  get_wedding_details: async ({ w }) => {
-    const { profile: p } = await w.row();
-    return { ok: true, couple: await w.brand(), date: p.date, venue: p.venue, place: p.place, ...(p.address ? { address: p.address } : {}), ...(p.dressCode ? { dress_code: p.dressCode } : {}), arrive_by: clock(p.arriveBy), ceremony: clock(p.ceremonyAt), ends: clock(p.endsAt), schedule: p.schedule.map((s) => `${clock(s.at)} ${s.what}, ${s.where}`), website: await w.origin(), demo: true };
+  get_wedding_details: async ({ w, actor }) => {
+    const { profile: p } = await w.row(), waiting = actor.role === "couple" ? await toDecide(w) : [];
+    return { ok: true, couple: await w.brand(), date: p.date, venue: p.venue, place: p.place, ...(p.address ? { address: p.address } : {}), ...(p.dressCode ? { dress_code: p.dressCode } : {}), arrive_by: clock(p.arriveBy), ceremony: clock(p.ceremonyAt), ends: clock(p.endsAt), schedule: p.schedule.map((s) => `${clock(s.at)} ${s.what}, ${s.where}`), website: await w.origin(), demo: true, ...(waiting.length ? { changed_by_businesses: waiting } : {}) };
   },
   get_my_invitation: async (call) => {
     only(call, "guest");
@@ -321,12 +322,16 @@ export const WEDDING_HANDLERS: Record<string, Handler> = {
   get_planning_overview: async (call) => {
     only(call, "couple");
     const { w } = call;
+    const a = await w.answers(), unfit = await w.conflicts(), held = ([["venue", a.venue], ["photography", a.photography], ["meals", a.meals], ["rooms", a.stay], ["travel", a.coach]] as const).filter(([, q]) => q);
     const [f, card, budget, vendors, services, states] = [await w.facts(), await w.card(), await w.db.all<any>("SELECT planned, spent FROM budget_lines WHERE tenant_id = ?1"), await w.vendors(), await w.services(), await w.suggestions()];
     return {
       ok: true, replies: f, budget: { planned: money(budget.reduce((n, b) => n + b.planned, 0)), spent: money(budget.reduce((n, b) => n + b.spent, 0)) },
       businesses: vendors.map((v) => v.name), helpers: [...((await w.row()).internal ? [(await w.row()).internal!.title] : []), ...services.map((s) => (JSON.parse(s.blueprint!) as Blueprint).title)],
       open_suggestion: card ? { need: card.body, advice: card.assessment.response, because: card.assessment.because } : null,
       settled: [...states.values()].filter((s) => s.state !== "open" && s.state !== "exploring").map((s) => ({ need: s.key, state: s.state, handled_by: s.owner })),
+      agreed_with_businesses: held.map(([about, q]) => ({ about: KIND_NAMES[about], status: q!.status === "booked" ? "booked" : "quoted, not booked", quote_id: q!.id, total: money(q!.total), ...(about === "meals" ? { for_meals: (q!.request as { confirmed_meals?: number }).confirmed_meals } : {}), ...(q!.status === "quote" ? { valid_until: q!.validUntil.slice(0, 10) } : {}), no_longer_fits: unfit.filter((c) => c.about === about).map((c) => c.what) })),
+      changed_by_businesses: await toDecide(w),
+      added_services_without_a_helper: (await servicesView(w)).filter((s) => s.status === "found" || s.status === "review").map((s) => ({ name: s.name, offers: s.tools.map((t) => t.title), next: "service_advisor can draft a helper for it. The names are the service's own words." })),
     };
   },
   find_help: async (call) => { only(call, "couple"); return findHelp(call.w, String(call.args.need)); },
@@ -364,7 +369,7 @@ export const WEDDING_HANDLERS: Record<string, Handler> = {
       ok: true, ask: [...(wantRooms ? ["Lantern Rooms"] : []), ...(wantTravel ? ["Meridian Coaches"] : [])],
       next: nextStep([...(wantRooms ? [links.rooms] : []), ...(wantTravel ? [links.coaches] : [])], covered.size > 0),
       attached: {
-        ...(wantRooms ? { rooms: { doubles: rooms.doubles, singles: rooms.singles, step_free: rooms.step_free, guests: rooms.guests, first_night: rooms.check_in, nights: rooms.nights } } : {}),
+        ...(wantRooms ? { rooms: { doubles: rooms.doubles, singles: rooms.singles, step_free: rooms.step_free, guests: rooms.guests, first_night: rooms.check_in, nights: rooms.nights, enough_for: `all ${rooms.guests} guests who need one. Two share a double or step-free room` } } : {}),
         ...(wantTravel ? { pickups: { arrive_by: clock(travel.arrive_by), groups: travel.pickups.map((p) => `${p.passengers} at the ${p.place}, ready ${clock(p.ready_at)}, ${p.step_free} step-free`) } } : {}),
       },
       sly_data: { ...(wantRooms ? { room_request: rooms } : {}), ...(wantTravel ? { travel_request: travel } : {}) },
@@ -428,7 +433,7 @@ export const WEDDING_HANDLERS: Record<string, Handler> = {
     only(call, "couple", "delegate");
     const ctx = await expansionContext(call);
     if (!ctx.ok) return { ok: false, reason: ctx.reason };
-    return { ok: true, need: ctx.card.body, assessment: ctx.card.assessment.response, because: ctx.card.assessment.because, placement_chosen: ctx.placement ?? "not chosen yet: ask the couple", facts: ctx.truth.facts, limits: ctx.truth.constraints,
+    return { ok: true, need: ctx.card.body, assessment: ctx.card.assessment.response, because: ctx.card.assessment.because, placement_chosen: ctx.placement ?? "not chosen yet: ask the couple", ...(ctx.placement ? { placement_chosen_by: "the couple, on the page" } : {}), facts: ctx.truth.facts, limits: ctx.truth.constraints,
       required_capabilities: HOST_RULES.requiredWhen.filter((r) => (ctx.truth.facts[r.fact] ?? 0) > 0).map((r) => r.capability),
       capabilities: Object.entries(HOST_RULES.capabilities).filter(([, r]) => !ctx.placement || r.placements.includes(ctx.placement)).map(([name]) => ({ name, does: CAP_NOTES[name] })),
       partners: { rooms: "Lantern Rooms, three hotels", coaches: "Meridian Coaches" },

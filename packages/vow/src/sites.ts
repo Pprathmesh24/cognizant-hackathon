@@ -24,11 +24,11 @@ export const WEDDING_CAPABILITIES: Catalogue = {
     }, ["attending"]),
     description: "Save the signed-in guest's own reply. It can be changed later.",
   },
-  get_planning_overview: { name: "get_planning_overview", effect: "read", input: obj(), description: "For the couple: reply counts, budget, connected businesses and any open suggestion." },
+  get_planning_overview: { name: "get_planning_overview", effect: "read", input: obj(), description: "For the couple: reply counts, budget, connected businesses, what is quoted or booked with its quote id and whether it still fits, any open suggestion, services just added, and anything a business has changed since that waits for the couple." },
   find_help: { name: "find_help", effect: "read", input: obj({ need: str("What is needed, in a few plain words.", 120) }, ["need"]), description: "For the couple: before suggesting anything new, look for what this wedding already has for a need: this site's own tools, connected businesses and connected services, and whether they already settled it. Finds only what is recorded." },
   recall_decisions: {
     name: "recall_decisions", effect: "read", input: obj({ about: str("What to look up, in a few words, such as date or catering budget.", 60), words: str("Other words that may appear in it.", 80) }),
-    description: "For the couple: look up what was decided, what it was before, who changed it and why, and their saved preferences. Use it for questions like why something changed. Returns a few matching records.",
+    description: "For the couple: look up what was decided, what it was before, who changed it and why, and their saved preferences. Use it for questions like why something changed. Returns a few matching records, and anything a business has changed since that waits for the couple.",
   },
   remember_preference: {
     name: "remember_preference", effect: "write", input: obj({ topic: pick("What it is about.", ["food", "music", "photos", "flowers", "guests", "travel", "budget", "style", "other"]), statement: str("The preference in one plain sentence, in the couple's own words.", 200), replaces: str("The id of an earlier preference this corrects, from website_recall_decisions.", 40) }, ["topic", "statement"]),

@@ -37,7 +37,7 @@ const nothing = (r) => !r.state.proposal && !r.state.internal && r.problem.inclu
 try {
   const plain = await say(await need(), DRAFT);
   check("a draft is asked for as one named tool call, with room for a longer reply, and other calls get less", plain.state.proposal && plain.seen.some((s) => s.forced === "website_propose_capability" && s.max === 6000) && plain.seen.some((s) => s.max === 3000), plain.seen);
-  check("the page shows the calls and tokens used", /^Budget: \d+ of 30 calls and about [\d,]+ of 80,000 tokens/.test(plain.line ?? ""), plain.line); bench.push(["Draft a helper", plain.line]);
+  check("the page shows the calls and tokens used", /^Budget: \d+ of 30 calls and about [\d,]+ of 160,000 tokens/.test(plain.line ?? ""), plain.line); bench.push(["Draft a helper", plain.line]);
 
   const cut = await say(await need(), DRAFT, { how: (tool, c, n) => { if (tool === "website_propose_capability" && n === 1) { const f = c.message.tool_calls[0].function; f.arguments = f.arguments.slice(0, 90); c.finish_reason = "length"; } return c; } });
   check("a cut draft is tried once more, and only the whole one is kept", cut.state.proposal && cut.seen.filter((s) => s.again).length === 1 && !cut.problem, cut); check("the kept draft still waits for the couple", cut.state.proposal && !cut.state.internal, cut.state.internal);

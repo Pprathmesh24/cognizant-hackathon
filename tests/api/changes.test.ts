@@ -102,6 +102,11 @@ it("a withdrawn main: only couples whose guests chose it hear of it, and the cou
   expect((await none.couple.state()).changes).toEqual([]);
   const s = await mine.couple.state(), [c] = s.changes, was = s.meals.by_menu; expect(c.assessment.affected[0].was).toBe(`${was.trout} guests chose trout`); expect(c.assessment.proposal.options.map((o: any) => o.to)).toEqual(["beef", "garden"]);
   expect((await new Client(JUNIPER).shared("quote_menu", {}, (await mine.couple.act("prepare_meal_request")).sly_data)).reason).toMatch(/no longer serve the trout/);
+  // The assistant hears of it too, in counts and with no way to decide it.
+  for (const r of [await mine.couple.act("get_planning_overview"), await mine.couple.act("recall_decisions", { about: "fish" })]) expect(r.changed_by_businesses).toEqual([expect.objectContaining({ from: "Juniper & Rye", change: "Juniper & Rye no longer serves the trout main", affects: [`Juniper & Rye: was ${was.trout} guests chose trout, now needs another choice (quoted)`], status: expect.stringContaining("waiting for the couple") })]);
+  expect((await none.couple.act("get_planning_overview")).changed_by_businesses).toEqual([]);
+  const held = (await mine.couple.act("get_planning_overview")).agreed_with_businesses.find((x: any) => x.about === "Dinner"); expect(held).toMatchObject({ status: "quoted, not booked", quote_id: expect.stringMatching(/^JR-/), for_meals: s.meals.confirmed_meals, total: expect.stringMatching(/^£/), no_longer_fits: [] });
+  expect((await mine.couple.act("get_wedding_details")).changed_by_businesses).toHaveLength(1); expect(await new Client(mine.origin).act("get_wedding_details")).not.toHaveProperty("changed_by_businesses");
   const beef = c.assessment.proposal.options[0].moves, r = await mine.couple.post("/api/change", { id: c.id, decision: "apply", hash: c.hash, to: "beef" }); expect(r).toMatchObject({ ok: true }); expect(r.no_longer_fits.map((x: any) => x.about)).toContain("meals");
   const now = (await mine.couple.state()).meals; expect(now.confirmed_meals).toBe(s.meals.confirmed_meals); expect([now.by_menu.trout, now.by_menu.beef]).toEqual([0, was.beef + beef.find((m: any) => m.menu === "beef").guests]);
   expect((await new Client(JUNIPER).shared("quote_menu", {}, (await mine.couple.act("prepare_meal_request")).sly_data)).ok).toBe(true);

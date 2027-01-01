@@ -65,6 +65,9 @@ export async function openChanges(w: Wedding): Promise<ChangeView[]> {
   return out;
 }
 
+/** The same changes in words, for the couple's assistant. It can tell them, and cannot decide. */
+export const toDecide = async (w: Wedding) => (await openChanges(w)).map((c) => ({ from: c.from, heard: c.at.slice(0, 10), change: c.assessment.title, affects: c.assessment.affected.map((a) => `${a.who}: was ${a.was}, now ${a.now}${a.agreed ? ` (${a.agreed === "booked" ? "booked" : "quoted"})` : ""}`), status: "waiting for the couple, who decide on this page" }));
+
 /** The couple's decision about exactly what they were shown. Only this wedding's own plan changes. */
 export async function decideChange(w: Wedding, actor: Actor, body: Record<string, any>): Promise<Result> {
   const c = (await openChanges(w)).find((x) => x.id === String(body.id ?? ""));

@@ -54,7 +54,7 @@ flowchart LR
 | `evals`, `tests`, `tools` | Unseen requests, tests, and the scripts that run them |
 | `infra` | Docker image and optional AWS files. Nothing is applied |
 
-More: [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [operations](docs/OPERATIONS.md), [costs](COST_ANALYSIS.md).
+More: [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [operations](docs/OPERATIONS.md), [evaluation report](docs/EVALUATION_REPORT.md), [costs](COST_ANALYSIS.md).
 
 ## What is proven, and what is not
 
@@ -68,10 +68,10 @@ More: [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [operations](d
 | Cloudflare's 10 ms of processor time a request | 3 of 158 requests took longer, at most 20 ms; none was stopped |
 | An agentic site owned by someone else | [One full exchange](TESTING.md#two-independent-sites) with a public site, invented data, run by hand |
 | Growing its own network | Works, with [an honest list of what is missing](docs/GENESIS_AUDIT.md) |
-| Larger models | Not tested. [Three stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages) are ready |
+| Claude Sonnet 5.6, our first baseline, on 50 difficult requests | No permission violation. Solved 46. One run each, on this computer, $4.59 in all. [Report](docs/EVALUATION_REPORT.md) |
 | Claude, and Google Calendar, Drive and Sheets | Tested only against local stand-ins |
-| Token, call and cost limits for each message | Tested with scripted replies. Experimental until measured on a hosted model |
-| Anthropic, OpenAI and OpenRouter | Tested with their published formats. No real provider has been called |
+| Token, call and cost limits for each message | Tested with scripted replies and with Sonnet 5.6. Still experimental |
+| Anthropic, OpenAI and OpenRouter | Anthropic works for real. The other two are tested only with their published formats |
 | Our own domain, `vowgenesis.com` | [Prepared](ARCHITECTURE.md#15-where-it-will-be-deployed) and rehearsed on this computer. Not deployed |
 | A couple paying for guests | Tested with a pretend provider and pretend prices |
 | AWS | Terraform files, tested against an imitation. Never applied |

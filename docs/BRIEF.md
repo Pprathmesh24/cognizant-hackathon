@@ -162,6 +162,16 @@ Continue from commit `13eff01`. **Not allowed:** local models, paid calls, chang
 - [ ] **Real runs in three stages:** A connection, B a small set, C everything. Estimate each from published prices. **Every one needs an approved amount first**
 - [ ] **4.18 Documents** say what is decided, built, tested here, live, experimental and waiting
 
+## Real evaluation with Sonnet 5.6 (added 1 January 2027)
+
+**$5 in all, for Anthropic Sonnet 5.6 only.** The chosen baseline; routing to Opus waits for measured results. No other paid model, no local model, no runs side by side. No deployment, DNS, AWS or redesign.
+
+- [ ] Stages A ($0.15 at most), B ($1.50) and C (the rest). Look into failures before going on, fix real faults, repeat what was affected, stop safely
+- [ ] Judge real ability: tasks, tools, several agents, drafting, memory, conflicts, long talks, hidden instructions, cost, time, and what was cut. Say what is not exercised
+- [ ] Judge every limit from evidence. Never cut context only to save money
+- [ ] Sort tasks: no model, a cheaper one, Sonnet, perhaps Opus. Do not call Opus yet
+- [ ] A short [report](EVALUATION_REPORT.md), cleaned evidence only. Then set the approval back to zero and keep the record of spending
+
 ## Publication (added 31 December 2026)
 
 This replaces the earlier "do not publish" and "no Actions run" for **this repository only**: [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh24/vow-cognizant-hackathon).

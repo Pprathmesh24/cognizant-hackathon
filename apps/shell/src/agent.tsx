@@ -1,6 +1,7 @@
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { priceOf } from "../../../packages/genesis/src/providers.ts";
 import { type Budgets, withBudget, Workflow } from "../../../packages/genesis/src/budget.ts";
+import { foldTurns } from "../../../packages/genesis/src/context.ts";
 import { understand } from "../../../packages/vow/src/answers.ts";
 import { byok, getReview, runtime } from "./api.ts";
 import { Dialog } from "./parts.tsx";
@@ -147,6 +148,7 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
     for (let seen: unknown = null; seen !== loading.current; ) { seen = loading.current; await loading.current; await new Promise((r) => setTimeout(r)); }
     const e = engine.current;
     if (!e) return setBusy(false);
+    e.history = foldTurns(e.history, budgets.tasks.chat.input);
     const from = e.trace.events.length, started = performance.now();
     try {
       const result = await e.runTurn(text, { slyData: { event_ref: eventRef } });
