@@ -12,3 +12,5 @@ export * from "./reuse.ts";
 export * from "./allowance.ts";
 export * from "./providers.ts";
 export * from "./context.ts";
+export * from "./failures.ts";
+export { keep } from "./said.ts";

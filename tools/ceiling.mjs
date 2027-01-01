@@ -19,8 +19,8 @@ export function ceiling({ maxUsd, maxCalls, usdIn, usdOut, cacheRead = usdIn, ca
  */
 export function paidRequest(body, target) {
   const { messages, tools, tool_choice, max_tokens } = body, most = target.max_output, asked = Number(max_tokens);
-  const forces = tool_choice === "required" || (!!tool_choice && typeof tool_choice === "object"), choice = forces && !target.forced_tool ? "auto" : tool_choice;
-  return { model: target.model_id, messages, ...(tools?.length ? { tools, ...(choice ? { tool_choice: choice } : {}) } : {}), stream: false, max_tokens: asked > 0 ? Math.min(asked, most) : most };
+  const forces = tool_choice === "required" || (!!tool_choice && typeof tool_choice === "object"), choice = forces && !target.forced_tool ? "auto" : tool_choice, stream = body.stream === true;
+  return { model: target.model_id, messages, ...(tools?.length ? { tools, ...(choice ? { tool_choice: choice } : {}) } : {}), stream, ...(stream ? { stream_options: { include_usage: true } } : {}), max_tokens: asked > 0 ? Math.min(asked, most) : most };
 }
 /** Why this model may not be called, or null. Anything missing means no. */
 export function notApproved(target, maxUsd, spent = 0) {

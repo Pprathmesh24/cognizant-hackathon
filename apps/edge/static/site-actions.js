@@ -18,11 +18,13 @@ export async function registerActions(actions) {
       ...definition,
       execute: async (args, { requestId, slyData, signal } = {}) => {
         let result;
+        // No answer does not mean that nothing happened. The page is told that it cannot know.
+        const sent = (body) => send("act", name, body).catch((e) => { if (definition.effect !== "read") dispatchEvent(new CustomEvent("site-changed", { detail: { name, ok: null } })); throw e; });
         if (how === "get") result = await read("act", name, args, slyData);
-        else if (how === "post") result = await send("act", name, { args, sly_data: slyData, request_id: requestId });
+        else if (how === "post") result = await sent({ args, sly_data: slyData, request_id: requestId });
         else {
           const { approval, reason } = await review(definition, args, slyData, signal);
-          result = approval ? await send("act", name, { args, sly_data: slyData, request_id: requestId, approval }) : reason ? { ok: false, reason } : DECLINED;
+          result = approval ? await sent({ args, sly_data: slyData, request_id: requestId, approval }) : reason ? { ok: false, reason } : DECLINED;
         }
         // Agreed to, but only this page can make the visit: the tool belongs to another agentic site.
         if (result.visit) {
@@ -31,7 +33,7 @@ export async function registerActions(actions) {
         }
         // Lets the consent card show exactly what would be attached to a partner call.
         if (result.sly_data) dispatchEvent(new CustomEvent("private-context", { detail: result.sly_data }));
-        if (definition.effect !== "read") dispatchEvent(new CustomEvent("site-changed", { detail: name }));
+        if (definition.effect !== "read") dispatchEvent(new CustomEvent("site-changed", { detail: { name, ok: result.ok === true } }));
         return result;
       },
     });

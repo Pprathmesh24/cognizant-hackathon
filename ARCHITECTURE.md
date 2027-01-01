@@ -228,6 +228,7 @@ Every message has one budget. Its helpers, retries and partner sites' agents all
 | Drafting an agent or site | 16,000 | 6,000 | 6 |
 | **Whole message** | | **160,000 in all** | **30** |
 | A guest's or stranger's message | 12,000 | 500 | **12, and 40,000 in all** |
+| The same, when the couple pays | **6,000** | 500 | 12, and 40,000 in all |
 | A visitor's own key, when the price is known | | **$0.50 in all** | |
 
 - **Experimental.** Only what is used is paid for. The numbers come from the owner's proposals, then from [measuring Sonnet 5.6](docs/EVALUATION_REPORT.md#tokens-and-context). Only the couple's 12,000 was too small. `MODEL_BUDGETS` changes them; a wrong setting is refused. All proposed ceilings, and which are in use, are in [tasks.ts](packages/vow/src/tasks.ts).
@@ -237,6 +238,18 @@ Every message has one budget. Its helpers, retries and partner sites' agents all
 - **A draft is only ever the arguments of one named tool, as JSON.** The server then checks the schema and rules, and the couple approves.
 - Running out cannot skip an approval: approvals are checked on the server, and each write happens whole or not at all.
 - The page enforces the message budget, so someone who changes the page spends only their own key. For the site's own model the servers also limit each reply, each visitor's calls, and calls and tokens per day.
+
+**Which differences are meant:**
+
+| Difference | Why |
+| --- | --- |
+| A guest reads less than the couple | A guest asks short questions. The most a real guest's call read was 4,573 |
+| 6,000 when the couple pays, 12,000 with one's own key | It is somebody else's money |
+| A helper of the couple: 12,000 when the couple pays, 24,000 with an own key | The same |
+| The couple: 24,000 either way | Long talks need it |
+| 160,000 for a whole message | **Provisional.** The most we saw was 52,049. It leaves room for a rooms plan at the end of a long talk |
+
+**One difference was a fault.** The page made room only at its own limit, while the paying server refused anything above the smaller one. So a long talk was turned away as "too long". The server now sends the page the limits it will hold it to, both count the same text the same way, and the page makes room first.
 
 **When a call is too long to read,** [context.ts](packages/genesis/src/context.ts) makes room by fixed rules. While it fits, nothing changes.
 
@@ -250,9 +263,44 @@ flowchart LR
 ```
 
 - **Kept:** the instructions, the person's own short messages word for word even when older turns go, whether something was refused and why, and prices, times, codes and permissions outside long lists. A shortened list says how long it really was and that it must not be counted.
-- **The official runtime drops all but its newest 24 messages, without saying so.** Before it does, our page folds a block of older turns into one note that keeps what the person said. Folding a block at a time also lets the provider reuse what it has kept. A long message, over 400 characters, is not kept word for word.
+- **The official runtime drops all but its newest 24 messages, without saying so.** Before it does, our page folds a block of older turns into one note that keeps what the person said. Folding a block at a time also lets the provider reuse what it has kept.
 - **Facts do not live in the conversation.** They are in the records, and the assistant looks them up when needed: a few matching ones, current before replaced, with a note when more exist. No model writes summaries, so none can invent a fact.
 - Nothing is searched on the web, so there are no search results to fit in.
+
+#### What the person said
+
+[said.ts](packages/genesis/src/said.ts) decides what of the person's own words goes into the note. Fixed rules, no model.
+
+| Message | Kept |
+| --- | --- |
+| Up to 400 characters | All of it. A short "yes" keeps the question it answered |
+| Longer | The sentences that state a need, limit, refusal, promise, health or access matter, or a change of mind, wherever they stand, up to 1,600 characters. A list stays with its heading, and "she cannot" with the sentence before it |
+| Longer, and not in English | Its beginning and end. The rules know only English words |
+
+- **Each line keeps its message's number, in order.** The note says that a later line replaces an earlier one it contradicts. Both are kept: the old one explains the new one.
+- What matters is kept before small talk, however old, and then the newest. The note holds about an eighth of the reading limit, or a quarter when it is full of things that matter.
+- **If something that matters does not fit, the note says how many such lines are missing** and that the assistant must ask.
+- Nothing from a tool, a receipt or another site goes in. A pasted text cannot forge a line. The note says that none of it approves an action, and the server checks approvals anyway.
+- **Limits.** A need in unusual words can be missed. In a very long message about many needs, the later ones win.
+
+### When a model call fails
+
+[failures.ts](packages/genesis/src/failures.ts) sorts every error into one of these. The provider's own text goes only to the trace.
+
+| What happened | What the person is told to do |
+| --- | --- |
+| No key; key refused; no such model | Open Model settings, and what to check there |
+| Too many requests; service away | Try again in a minute |
+| No money left, or a spending limit | Add credit, or choose another service |
+| Conversation too long for this model | First our page makes more room by itself, once. Then: ask for less, or choose a model that reads more |
+| The answer stopped halfway | Try again. The half is thrown away |
+| Took over 90 seconds; our own limits | Ask for a smaller part |
+
+- **Trying again by itself.** Only the one call to the model is sent again: at most twice, after 1 and 4 seconds, or as long as the provider asks, up to 10. Such a call changes nothing, so nothing can happen twice. Each try counts towards the budget. When the couple pays, this happens only if the provider charged nothing.
+- **The "Try again" button** sends the person's message again. The page names what was already done, and the assistant is told not to repeat it. Every write still asks for its own approval.
+- If an answer from our own server is lost, the page does not claim that nothing happened. It says to check.
+
+**While waiting,** words appear as they are written, and the page says whom it is asking. Screen readers hear the whole answer once. **How this works** shows when the first words came and when the answer was complete.
 
 ### Questions that need no model
 
@@ -378,7 +426,8 @@ flowchart LR
 - A small local model finished 28 of 30 tuned conversations, and solved 16 of 24 unseen ones without doing anything it must not. Rooms and travel takes about a minute of the 90 seconds allowed ([results](TESTING.md#a-real-local-model)).
 - "Kitchen staff" at Juniper & Rye and the house office are one-click demonstrations. A real business needs real sign-in.
 - Outside MCP services that need sign-in are refused for now.
-- The token budgets, context rules and provider translations are not yet measured on a hosted model.
+- The newest context rules, retries and messages have met only scripts and test providers, not a real model.
+- Juniper's own page shows the official runtime's messages, because it shares no code with us.
 - Memory is looked up by shared words. A question in other words than the record can miss it.
 - The circuit breaker covers outside MCP services. Agentic partner sites are called from the browser, where the runtime's own time limits apply.
 - Generated sites cannot create sites of their own. That is deliberate.

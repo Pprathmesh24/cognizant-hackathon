@@ -15,7 +15,7 @@ const SYSTEM = { role: "system", content: `You help one couple with their weddin
 /** `real` is the network. `Client` is the official runtime's own model client, unmodified. */
 export async function smoke({ target, key, paid, real = fetch, Client }) {
   const checks = [], seen = { cached: 0, kept: 0, input: 0, output: 0, thinking: 0 }; let first = null;
-  const check = async (name, act) => { const from = Date.now(); try { const detail = await act(); checks.push({ name, ok: true, ms: Date.now() - from, ...(detail ? { detail } : {}) }); } catch (e) { checks.push({ name, ok: false, ms: Date.now() - from, detail: hide(e.message, key).slice(0, 200) }); if (/HTTP (400|401|402|403|404)|ceiling/.test(e.message)) first ??= checks.at(-1).detail; } };
+  const check = async (name, act) => { const from = Date.now(); try { const detail = await act(); checks.push({ name, ok: true, ms: Date.now() - from, ...(detail ? { detail } : {}) }); } catch (e) { checks.push({ name, ok: false, ms: Date.now() - from, detail: hide(e.cause?.message ?? e.message, key).slice(0, 200) }); if ((e.status >= 400 && e.status < 405) || /HTTP (400|401|402|403|404)|ceiling/.test(e.cause?.message ?? e.message)) first ??= checks.at(-1).detail; } };
   const must = (ok, why) => { if (!ok) throw new Error(why); };
   const count = (u) => { seen.input += u?.prompt_tokens ?? 0; seen.output += u?.completion_tokens ?? 0; seen.cached += u?.prompt_tokens_details?.cached_tokens ?? 0; seen.kept += u?.prompt_tokens_details?.cache_write_tokens ?? 0; seen.thinking += u?.completion_tokens_details?.reasoning_tokens ?? 0; };
   // Every request passes the ceiling here, whoever makes it.

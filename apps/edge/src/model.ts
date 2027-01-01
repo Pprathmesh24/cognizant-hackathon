@@ -16,6 +16,12 @@ function say(text: string, stream: boolean) {
   return new Response(`${chunk({ role: "assistant", content: text }, null)}${chunk({}, "stop")}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
 }
 
+/** The provider asked us to slow down and charged nothing. The page waits and sends the same call again. It learns nothing else of what the provider said. */
+function busy(r: Response) {
+  const wait = Number(r.headers.get("retry-after")); void r.body?.cancel().catch(() => {});
+  return Response.json({ error: { message: "Too many requests just now." } }, { status: 429, headers: wait > 0 && wait <= 60 ? { "retry-after": String(Math.ceil(wait)) } : {} });
+}
+
 /**
  * The site-funded default model. It uses only our own provider key, never a visitor's: a
  * visitor's key goes straight from their browser to the router they chose. When a couple has
@@ -53,6 +59,7 @@ export async function modelProxy(request: Request, env: Env, target: Target): Pr
     headers: { "content-type": "application/json", ...(env.MODEL_KEY ? { authorization: `Bearer ${env.MODEL_KEY}` } : {}) },
     body: JSON.stringify({ model: env.MODEL_NAME, messages, tools, tool_choice, temperature, stream, ...(stream && stream_options ? { stream_options } : {}), max_tokens }),
   }).catch(() => null);
+  if (upstream?.status === 429) return busy(upstream);
   if (!upstream?.ok) return say("The default model did not answer. Please try again, or add your own key in Model settings.", stream);
   return new Response(upstream.body, { headers: { "content-type": upstream.headers.get("content-type") ?? "application/json", "cache-control": "no-store" } });
 }
@@ -64,7 +71,7 @@ async function callPaid(paid: Paid, body: Record<string, any>, stream: boolean, 
     method: "POST", signal: AbortSignal.timeout(120_000), headers: { "content-type": "application/json", ...(paid.key ? { authorization: `Bearer ${paid.key}` } : {}) },
     body: JSON.stringify({ model: paid.model, messages, ...(tools?.length ? { tools, ...(tool_choice ? { tool_choice } : {}) } : {}), stream, ...(stream ? { stream_options: { include_usage: true } } : {}), max_tokens: paid.maxOutput }),
   }).catch(() => null);
-  if (!up?.ok || !up.body) { await paid.settle(up && up.status >= 400 && up.status < 500 ? "refused" : "unknown"); await up?.body?.cancel(); return say("The model did not answer. Please try again in a moment.", stream); }
+  if (!up?.ok || !up.body) { await paid.settle(up && up.status >= 400 && up.status < 500 ? "refused" : "unknown"); if (up?.status === 429) return busy(up); await up?.body?.cancel(); return say("The model did not answer. Please try again in a moment.", stream); }
   // The reply passes straight through. Only its end is kept, because that is where the provider says what it counted.
   let tail = "", settled = false; const decode = new TextDecoder(), settle = (how: Parameters<Paid["settle"]>[0]) => { if (settled) return; settled = true; void later(paid.settle(how)); };
   const pass = new TransformStream<Uint8Array, Uint8Array>({

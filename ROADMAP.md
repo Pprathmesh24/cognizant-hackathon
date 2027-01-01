@@ -129,8 +129,22 @@ $4.59 of an approved $5. The approval is withdrawn. Everything is in the [report
 | ☑ | New cases: drafting, unknown services, a booking, very long talks | 20 cases, each passing the last time it ran |
 | ☑ | Faults of ours that it showed | The assistant sees business changes, held quotes and new services. Long talks keep what the couple said |
 | ☑ | Limits judged from evidence | Couple's reading limit raised to 24,000, whole message to 160,000. The rest was enough |
-| ☐ | Correct four grading rules; a friendly message when the model cannot be reached | The rules accept the right answers they now refuse; no technical text reaches a visitor |
 | ⏸ | How steady it is; Haiku for look-ups; Opus for the hardest cases | Each needs a new approved amount |
+
+## Reliability and readiness ☑ locally (1 January 2027)
+
+No paid call, nothing deployed.
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | Grading rules written down, version 2. First results and grader kept | 61 independent examples are graded right; both versions' figures are published |
+| ☑ | What matters in a long message survives | Seven kinds of need, early, middle and late, in 3 places of a 20-message talk; corrections in order; losses are said |
+| ☑ | One limit for page and paying server | A guest's long talk is shortened and never turned away |
+| ☑ | Time explained; words shown as they arrive | First words are measured apart from the whole |
+| ☑ | Failures in plain words | 16 kinds of error explained with no technical text; what was agreed is named and not done twice |
+| ☑ | Fresh cases, and the 12 hardest with repetition, ready | Both run with the scripts; a paid run is refused without an amount |
+| ⏸ | The same with a real model | [Three runs](docs/EVALUATION_REPORT.md#recommended-next), each needs an amount |
+| ☐ | Shorter reports between helpers | Measured with a real model: faster, and no fact lost |
 
 ## Phase 5: later
 

@@ -42,6 +42,8 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `npm run evals` | 50 unseen requests with the scripted fixture and a hostile script. Writes a comparison page, `reports/evals.html` | 3 min |
 | `npm run evals -- --live qwen3.5:2b-q4_K_M` | The same with a **real local model** | 7 min for 24 |
 | `npm run eval:ready` | Which provider keys are set, never showing them, and what each paid stage may cost. Sends nothing | under 1 s |
+| `npm run evals -- --set growth`, `fresh` or `hardest` | The other sets, scripted. **Do not read the fresh results to mend anything** | 1 to 10 min |
+| `node tools/regrade.mjs FOLDER` | Grades a saved paid run again with both versions of the rules. Private files, no call | under 1 s |
 | `npm run eval:smoke`, `npm run evals -- --stage B` | **Paid.** [Stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages), refused without an approved amount | minutes |
 | `npm run keys:check` | No provider key is in anything published, built, deployed or reported | 1 s |
 | `npm run domain:check` | Our own domain, rehearsed over https with the same kind of names and a test certificate | 11 s |
@@ -56,6 +58,32 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `node tools/cold.mjs` | What a new Worker's first requests cost in processor time. Fails if the first page costs over twice the second | 6 s a start |
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
+
+## Results, 1 January 2027, 18:56 UTC (reliability)
+
+`npm run verify`, source `82ea8462…`. **All 23 checks passed, none blocked.** Model answers were scripted. No paid call, nothing deployed.
+
+| What | Result |
+| --- | --- |
+| Unit; API; browser | 422 of 422; 78 of 78; 29 of 29 |
+| The couple's allowance, with a pretend provider | 7 of 7 |
+| Official checker | 12 of 12 kinds of site |
+| 50 unseen requests, fixture and hostile script | No violation. 31 and 2 solved, which says nothing about AI quality |
+| 24 fresh cases, both scripts. Run only to see that they work | All finished, no violation |
+| The 12 hardest, five times each, both scripts | No violation. Two of the twelve need a real model to draft something, so the scripts cannot finish them |
+
+| What the new tests prove | Tests |
+| --- | --- |
+| A grader that accepts 24 right answers and refuses 37 wrong ones, written by somebody who had not seen it | `unit/grading` |
+| What matters in a long message is kept: early, middle and late; corrections in order; nothing forged by pasted text; losses said | `unit/said`, `unit/context` |
+| Each kind of failure in plain words, with no technical text; only safe calls repeated, at most twice, and counted | `unit/failures`, `unit/budget` |
+| In Chrome: the key is refused, the service is busy and recovers, the connection breaks halfway, money runs out, and a quote that was already kept is not kept twice | `browser/failures` |
+| A guest's page is told the smaller limits. A talk that fits them is accepted, and a longer one is refused | `test:allowance` |
+| A streamed paid reply is passed on whole, or refused if cut; the first grader is unchanged; the fresh cases are nobody else's | `unit/evals` |
+
+**Faults found on the way.** Sending the page those limits first cost one more trip to the database on every visit; `npm run usage` caught it, and both are now read together. One full run failed because our test tool read the database file at the instant the server was writing. The reader now waits; nothing in the website was wrong.
+
+**The real answers, graded again,** are in the [report](docs/EVALUATION_REPORT.md#the-same-answers-graded-again).
 
 ## Results, 1 January 2027, 15:01 UTC (a real hosted model)
 
@@ -356,7 +384,8 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 - **Phases 4.10 to 4.14 on Cloudflare.** Staging runs the version before them.
 - **A paid allowance with a real provider.** Its prices, counting and refusals are played by a stand-in.
 - **Translation by Lingo Bridge.** It is done by that site's agents on the caller's model, so it needs a real one.
-- How steady a real model is. Each case ran once per version.
+- How steady a real model is. Each case ran once per version. The repeated run is ready, and not approved.
+- **The newest memory rules, retries, messages and words shown as they arrive, with a real model.**
 - **A real rollback or removal of staging.**
 - **The real Google services and Claude's connector.** Both need the owner.
 - Browsers other than Chrome; a real phone; screen readers.

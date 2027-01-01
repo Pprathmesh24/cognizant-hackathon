@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "about": "For measuring how steady a model is: the same case several times. The nine cases that Claude Sonnet 5.6 failed at least once on 1 January 2027 with the wording they have now, and the three that took the most work. They are not new to us: we have read its answers to them and mended what they showed. What a model does with requests nobody has worked on is measured with fresh.json.",
+  "repeat": 5,
+  "ids": ["stale-quote-guests", "stale-quote-venue", "tiny-budget", "cancel-booking", "long-memory", "vendor-change-evening", "music-until-late", "quartet-then-use", "talk-longest-fact", "contradict-rooms", "draft-then-use", "partial-coaches"],
+  "measured_usd": { "about": "What each cost with Claude Sonnet 5.6 on 1 January 2027: the last time, and the most.", "stale-quote-guests": [0.0182, 0.0328], "stale-quote-venue": [0.0166, 0.0304], "tiny-budget": [0.0274, 0.0293], "cancel-booking": [0.0068, 0.0226], "long-memory": [0.0132, 0.0132], "vendor-change-evening": [0.0181, 0.0181], "music-until-late": [0.0154, 0.0157], "quartet-then-use": [0.0488, 0.0488], "talk-longest-fact": [0.1355, 0.3606], "contradict-rooms": [0.0836, 0.0998], "draft-then-use": [0.1199, 0.1199], "partial-coaches": [0.05, 0.0614] },
+  "reasoning": { "about": "Where a stronger model could be worth its price: several facts must be weighed, or an unstated choice noticed. The other eight turn on looking something up, or passed when our own fault was mended.", "ids": ["contradict-rooms", "cancel-booking", "vendor-change-evening", "draft-then-use"], "repeat": 3 }
+}

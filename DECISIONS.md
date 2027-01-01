@@ -89,6 +89,11 @@
 | 83 | The couple's assistant may read 24,000 tokens a call, and a whole message may use 160,000 | At 12,000 a long talk lost what the couple had said. Only what is used is paid for | Shorter talks. Less context to save money |
 | 84 | Older turns are folded in blocks by our page, before the official runtime drops them | Nothing the person said in short messages is lost, and the runtime stays unmodified | Editing the vendored runtime. A model that writes summaries |
 | 85 | The assistant is told what businesses have changed, what was quoted and which services were added | It said there was no change when there was one. The facts were recorded, but no tool showed them | Telling it in its instructions |
+| 86 | Grading has written rules and a version number, and old results are never rewritten | Three right answers were marked wrong. Anyone can check the change, and see both figures | Quietly changing the rules. Another model as judge |
+| 87 | From a long message, the sentences that matter are kept by fixed rules, with their number | Allergies, limits and refusals were lost when a long talk was shortened | Keeping everything: dear, and it fills up. A model that writes summaries: it can invent |
+| 88 | The server tells the page the limits it will hold it to | A long talk paid for by the couple was refused instead of shortened | Raising the limit for guests: nothing measured needs it |
+| 89 | Only a model call is ever repeated by itself. A whole message is sent again only by a person | A model call changes nothing. A message may already have done something | Repeating the message. Never repeating anything |
+| 90 | Fresh evaluation cases are written by somebody who has not seen the code, and we do not read them to mend things | We had worked on all the others | Changing the words of old cases |
 
 ## Experimental, not decided
 
@@ -100,7 +105,7 @@ Nothing here blocks local work.
 
 1. **Production on `vowgenesis.com`.** Ready, with [its steps](docs/OPERATIONS.md#our-own-domain). It needs two DNS records and two more Wrangler permissions from the owner, then a yes to the plan.
 2. **Updating staging.** It runs commit `eeb44f4`, so it gives no addresses back and can fill up after six demos. With production live this matters less.
-3. **Spending on models.** $4.59 of the approved $5 is spent, and the approval is withdrawn. Nothing more is approved. [What we would run next](docs/EVALUATION_REPORT.md#recommended-next). The couple's allowance also needs an amount and a key before it can be real.
+3. **Spending on models.** $4.59 of the approved $5 is spent, and the approval is withdrawn. Nothing more is approved. [Three runs are ready](docs/EVALUATION_REPORT.md#recommended-next), for at most $4.00, $4.50 and $2.00. The couple's allowance also needs an amount and a key before it can be real.
 4. **Final name.** Vow is a working name. [An AI wedding planner on the App Store](https://apps.apple.com/us/app/-/id6760184714) already uses it.
 5. **Google credentials**, to try the live Calendar, Drive and Sheets adapters.
 6. **AWS.** An account, then a yes to the billing bootstrap, then a separate yes to the workload.

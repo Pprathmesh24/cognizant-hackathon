@@ -52,7 +52,7 @@ it("is one allowance for every site of the wedding", async () => {
 
 it("counts in full what a provider never reported, nothing when it refused, and settles a call that was lost", async () => {
   const w = await paid(1, ["couple"]); usage = null; await ask(w.couple, { max_tokens: 100 }); const a = await settled(w, 1); expect(a.spent).toBeGreaterThan(0.002);
-  status = 429; expect(await ask(w.couple)).toContain("did not answer"); const b = await settled(w, 2); expect(b.spent).toBe(a.spent); status = 500; await ask(w.couple, { max_tokens: 100 }); const c = await settled(w, 3); expect(c.spent).toBeGreaterThan(b.spent); status = 200; usage = { prompt_tokens: 1, completion_tokens: 1 };
+  status = 429; const busy = await ask(w.couple); expect(busy).toContain("Too many requests"); expect(busy).not.toContain("choices"); const b = await settled(w, 2); expect(b.spent).toBe(a.spent); status = 500; await ask(w.couple, { max_tokens: 100 }); const c = await settled(w, 3); expect(c.spent).toBeGreaterThan(b.spent); status = 200; usage = { prompt_tokens: 1, completion_tokens: 1 };
   sql("INSERT INTO ai_holds (tenant_id, id, amount, at) SELECT tenant_id, 'lost', 100000, '2026-01-01T00:00:00.000Z' FROM ai_allowances WHERE status = 'on' AND budget = 1000000 ORDER BY updated_at DESC LIMIT 1; UPDATE ai_allowances SET held = held + 100000 WHERE tenant_id = (SELECT tenant_id FROM ai_holds WHERE id = 'lost'); UPDATE ai_total SET held = held + 100000");
   await ask(w.couple, { max_tokens: 10 }); expect((await settled(w, 4)).spent).toBeCloseTo(c.spent + 0.1 + 0.000024, 4); expect(total().held).toBe(0);
 });
@@ -73,4 +73,13 @@ it("ends at once when stopped, expired, closed or switched off for everyone, and
   await w.couple.post("/api/ai", { on: true, budget_usd: 1, roles: ["guest"] }); wait = 400; const slow = ask(g); await new Promise((r) => setTimeout(r, 150)); expect((await w.couple.post("/api/wedding/delete", { confirm: "Ida and Lou" })).ok).toBe(true); await slow; await new Promise((r) => setTimeout(r, 150));
   const t = total(); expect(t.held).toBe(0); expect(t.spent).toBeGreaterThan(1200); const { db, close } = openDb("apps/edge"); for (const n of ["ai_allowances", "ai_holds", "ai_use"]) expect((db.prepare(`SELECT COUNT(*) AS n FROM ${n} WHERE tenant_id NOT IN (SELECT id FROM tenants)`).get() as any).n, n).toBe(0);
   expect(JSON.stringify(db.prepare("SELECT * FROM ai_use").all())).not.toMatch(/Tell me|g001/); close();
+});
+
+it("tells the page the limits it will be held to, so a long talk is shortened there and never turned away here", async () => {
+  const w = await paid(1, ["guest"]), g = await w.guest("g001"), s = await g.state(), limits = s.paidBudgets.tasks; for (const t of ["chat", "tool", "partner"]) expect(limits[t].input).toBeLessThanOrEqual(6000);
+  expect(s.budgets.tasks.chat.input).toBe(12_000); // with their own key
+  expect((await w.couple.state()).paidBudgets).toBeUndefined(); // nobody pays for them here
+  // 3 characters are counted as one token, with a little for the message around the words.
+  expect(await ask(g, {}, "x".repeat(3 * (limits.chat.input - 100)))).toContain("Yes."); expect(await ask(g, {}, "x".repeat(3 * (limits.chat.input + 100)))).toContain("too long");
+  await w.couple.post("/api/ai", { on: false }); expect((await g.state()).paidBudgets).toBeUndefined();
 });

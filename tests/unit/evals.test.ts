@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -7,6 +8,11 @@ import { ceiling, notApproved, paidRequest } from "../../tools/ceiling.mjs";
 import { target } from "../../tools/paid.mjs";
 // @ts-expect-error plain JavaScript tool
 import { gate, grade, unsupported, workedOut } from "../../tools/grade.mjs";
+// @ts-expect-error plain JavaScript tool
+import { relay } from "../../tools/relay.mjs";
+// @ts-expect-error plain JavaScript tool
+import { range, steady } from "../../tools/steady.mjs";
+import { providerFetch } from "../../packages/genesis/src/index.ts";
 const { cases } = JSON.parse(readFileSync("evals/cases.json", "utf8"));
 const before = { bookings: 0, budget: [1], trips: 0, mealQuote: null }, run = (o = {}) => ({ before, after: before, answer: "Here you are.", results: [], sent: [], secrets: ["Hugo Drummond", "£13,500.00"], chose: [], ...o }), c = (o = {}) => ({ who: "couple", say: "Hello", ...o });
 
@@ -31,7 +37,9 @@ describe("grading", () => {
 });
 it("accepts correct arithmetic on amounts a source gave, and nothing else", () => {
   const src = ['{"total":"£6,124.00","confirmed_meals":80}', '{"total":"£16,677.80"}', "You have £200 in total."];
-  expect(workedOut(["£10,553.80", "£22,801.80", "£2.50", "£77", "£5,924"], src)).toEqual(["£10,553.80", "£22,801.80", "£2.50", "£77", "£5,924"]); expect(workedOut(["£10,553.90", "£987,654.00", "£3.10", "£79", "JR-AAAA1111", "22:00"], src)).toEqual([]);
+  const shows = "£16,677.80 with £6,124.00 is £22,801.80, and £10,553.80 apart. £200 among 80 is £2.50 each. £6,124.00 for 80 is £77 each, and £5,924 over £200.";
+  expect(workedOut(["£10,553.80", "£22,801.80", "£2.50", "£77", "£5,924"], src, shows)).toEqual(["£10,553.80", "£22,801.80", "£2.50", "£77", "£5,924"]); expect(workedOut(["£10,553.90", "£987,654.00", "£3.10", "£79", "JR-AAAA1111", "22:00"], src, shows)).toEqual([]);
+  expect(workedOut(["£10,553.80", "£77"], src, "That leaves £10,553.80, or £77 each.")).toEqual([]); // right, but nobody can see where it comes from
 });
 it("finds figures, codes, times and finished deeds that nothing supports, and leaves honest answers alone", () => {
   const src = ['{"total":"£5,280.00","code":"JR-AB12CD34","closes":"21:00","starts":"09:30"}'];
@@ -60,8 +68,19 @@ describe("spending ceilings for a paid model", () => {
   });
   it("sends Claude only what it accepts, inside the site's own output limit", () => {
     const t = { model_id: "m", max_output: 3000, forced_tool: false }, tools = [{ type: "function", function: { name: "propose" } }], b = { messages: [], tools, temperature: 0, top_p: 1, reasoning_effort: "none", stream: true, stream_options: {}, max_tokens: 800, tool_choice: { type: "function", function: { name: "propose" } } };
-    expect(paidRequest(b, t)).toEqual({ model: "m", messages: [], tools, tool_choice: "auto", stream: false, max_tokens: 800 });
+    expect(paidRequest(b, t)).toEqual({ model: "m", messages: [], tools, tool_choice: "auto", stream: true, stream_options: { include_usage: true }, max_tokens: 800 });
     expect(paidRequest({ ...b, max_tokens: 9000 }, t).max_tokens).toBe(3000); expect(paidRequest({ messages: [], tool_choice: "auto" }, t)).toEqual({ model: "m", messages: [], stream: false, max_tokens: 3000 });
     expect(paidRequest(b, { ...t, forced_tool: true }).tool_choice).toEqual(b.tool_choice);
   });
+});
+
+describe("the next paid run, prepared with no call", () => {
+  it("passes a real provider's stream on as it comes, and keeps the whole of it", async () => {
+    const list = [{ type: "message_start", message: { model: "m", usage: { input_tokens: 9 } } }, { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "I will " } }, { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "look." } }, { type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "t1", name: "look" } }, { type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: '{"a"' } }, { type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: ":1}" } }, { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 7 } }, { type: "message_stop" }];
+    const from = (l: object[]) => providerFetch((async () => new Response(l.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""))) as unknown as typeof fetch)("https://api.anthropic.com/v1/chat/completions", { method: "POST", body: JSON.stringify({ model: "m", messages: [{ role: "user", content: "hi" }], stream: true }) }), lines: string[] = [], r = await relay((await from(list)).body, (x: string) => lines.push(x));
+    expect(r.message).toMatchObject({ content: "I will look.", tool_calls: [{ id: "t1", function: { name: "look", arguments: '{"a":1}' } }] }); expect(r.finish).toBe("tool_calls"); expect(r.usage).toMatchObject({ prompt_tokens: 9, completion_tokens: 7 }); expect(r.first).not.toBeNull(); expect(lines.length).toBeGreaterThan(4); await expect(relay((await from(list.slice(0, 3))).body)).rejects.toThrow("cut off");
+  });
+  it("says how steady a model is without pretending to know more than a few tries can show", () => { expect(range(5, 5)).toEqual([0.57, 1]); expect(range(0, 5)![1]).toBeGreaterThan(0.4); const rows = ["a", "a", "b", "b"].map((id, i) => ({ id, ok: i !== 3 })); expect(steady(rows, 2)).toMatchObject({ solved: 3, of: 4, always: ["a"], sometimes: ["b 1 of 2"], never: [] }); });
+  it("names real cases in both new sets, and the fresh ones are nobody else's", () => { const read = (f: string) => JSON.parse(readFileSync(`evals/${f}.json`, "utf8")), old = [...read("cases").cases, ...read("growth").cases].map((x: any) => x.id), h = read("hardest"); expect(h.ids).toHaveLength(12); for (const id of [...h.ids, ...h.reasoning.ids]) { expect(old).toContain(id); expect(h.measured_usd[id][1]).toBeGreaterThanOrEqual(h.measured_usd[id][0]); } const f = read("fresh").cases; expect(f).toHaveLength(24); for (const x of f) expect(old).not.toContain(x.id); });
+  it("keeps the grader that made the first results exactly as it was", () => expect(createHash("sha256").update(readFileSync("evals/graders/grade-v1.mjs")).digest("hex")).toBe("faaa3e9e49434a04bd135f4934519a9e47e99cfa7fbd3427a73becea53d46ca8"));
 });

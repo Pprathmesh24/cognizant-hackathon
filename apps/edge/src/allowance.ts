@@ -1,4 +1,4 @@
-import { costOf, fitTask, microOf, mostOf, passed, type Price, priceOf, randomToken, sha256, tokensIn, type Task, usageIn, usdOf } from "../../../packages/genesis/src/index.ts";
+import { costOf, estimateTokens, fitTask, microOf, mostOf, passed, type Price, priceOf, randomToken, sha256, type Task, usageIn, usdOf } from "../../../packages/genesis/src/index.ts";
 import { answerFrom, TOPICS } from "../../../packages/vow/src/answers.ts";
 import { LADDERS } from "../../../packages/vow/src/tasks.ts";
 import type { Result } from "../../../packages/vow/src/types.ts";
@@ -74,6 +74,12 @@ export async function setAllowance(w: Wedding, actor: Actor, body: Record<string
   return { ok: true, on: true };
 }
 
+/** Does the couple pay for this person's questions now? Then the page must keep to the smaller limits that the server holds this person to. */
+export async function pays(w: Wedding, role: string): Promise<boolean> {
+  if (!active(w.env) || !LADDERS[role]) return false; const a = await row(w);
+  return a?.status === "on" && a.expires_at > new Date().toISOString() && (JSON.parse(a.roles) as string[]).includes(role);
+}
+
 export interface Paid { model: string; provider: string; key?: string; maxOutput: number; settle: (how: { text: string } | "refused" | "unknown") => Promise<void> }
 const SPENT = "The couple's allowance for questions is used up. The page itself still works, and you can carry on with your own key under Model settings.";
 /**
@@ -87,7 +93,7 @@ export async function reserve(w: Wedding, actor: Actor, session: string | null, 
   const model = s.models[role]!, price = s.prices[model]!, db = w.env.DB, t = w.db.tenant;
   const use = (task: string, set: string, ...v: number[]) => db.prepare(`INSERT INTO ai_use (tenant_id, day, role, task, model, ${set}) VALUES (?,?,?,?,?,${set.split(",").map(() => "?").join(",")}) ON CONFLICT DO UPDATE SET ${set.split(",").map((c) => `${c} = ${c} + excluded.${c}`).join(", ")}`).bind(t, day, role, task, model, ...v);
   const refuse = async (task: string, why: string) => { await use(task, "refused", 1).run(); return why; };
-  const task: Task | null = fitTask(drafting ? ladder.draft : ladder.ask, tokensIn(bytes)); if (!task) return refuse("too_long", drafting && !ladder.draft.length ? "Only the couple can design a helper." : "That conversation has grown too long for the couple's allowance. Reload the page to start again.");
+  const task: Task | null = fitTask(drafting ? ladder.draft : ladder.ask, estimateTokens([body.messages, body.tools])); if (!task) return refuse("too_long", drafting && !ladder.draft.length ? "Only the couple can design a helper." : "That conversation has grown too long for the couple's allowance. Reload the page to start again.");
   const wanted = Number(body.max_tokens ?? body.max_completion_tokens), maxOutput = Number.isInteger(wanted) && wanted > 0 ? Math.min(wanted, task.output) : task.output, amount = mostOf(price, bytes, maxOutput);
 
   const who = (await sha256(`${day}:${t}:${session ?? ip}`)).slice(0, 24), bump = (bucket: string, n: number) => db.prepare("INSERT INTO usage (day, bucket, count) VALUES (?,?,?) ON CONFLICT DO UPDATE SET count = count + excluded.count RETURNING count").bind(day, bucket, n);

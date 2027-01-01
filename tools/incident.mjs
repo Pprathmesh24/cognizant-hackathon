@@ -15,7 +15,7 @@ const check = (name, ok, detail) => { checks.push({ name, ok: !!ok, ...(detail !
 const flowers = await changingService(), other = await changingService(), { stop } = await startStack({ fresh: true });
 try {
   const { newWedding, connectCaterer, Client, JUNIPER } = await import("../tests/api/helpers.ts");
-  const sql = (q, ...v) => { const dir = `${root}apps/edge/.wrangler/test-state/v3/d1/miniflare-D1DatabaseObject/`, db = new DatabaseSync(dir + readdirSync(dir).find((f) => f.endsWith(".sqlite") && f !== "metadata.sqlite")); try { const s = db.prepare(q); return /^SELECT/i.test(q) ? s.all(...v) : s.run(...v); } finally { db.close(); } };
+  const sql = (q, ...v) => { const dir = `${root}apps/edge/.wrangler/test-state/v3/d1/miniflare-D1DatabaseObject/`, db = new DatabaseSync(dir + readdirSync(dir).find((f) => f.endsWith(".sqlite") && f !== "metadata.sqlite"), { timeout: 5000 }); try { const s = db.prepare(q); return /^SELECT/i.test(q) ? s.all(...v) : s.run(...v); } finally { db.close(); } };
   const add = async (c, url) => { const { id } = await c.post("/api/service/discover", { url, consent: true }); await c.post("/api/service/draft", { id }); const s = (await c.state()).outside.find((x) => x.id === id); await c.post("/api/service/approve", { id, hash: s.approval }); return (await c.state()).outside.find((x) => x.id === id); };
   const price = (s, args = { event_date: "2027-06-12", table_centres: 10 }) => [s.tools.find((t) => /quote_flowers|price_arrangements/.test(t.remote)).name, args];
   const [one, two] = await Promise.all([newWedding("Ida", "Lou"), newWedding("Noor", "Eli")]), [a, b] = await Promise.all([add(one.couple, flowers.url), add(two.couple, flowers.url)]), healthy = await add(one.couple, other.url);

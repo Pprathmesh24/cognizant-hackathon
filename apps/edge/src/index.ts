@@ -15,8 +15,8 @@ import { authorizePage, decide, oauthMetadata, revokeGrant, tokenEndpoint } from
 import { connectVendor, replyWave } from "./platform.ts";
 import { endPass, givePass } from "./passes.ts";
 import { purge, reclaim } from "./purge.ts";
-import { answerNow, setAllowance } from "./allowance.ts";
-import { budgetsFor } from "../../../packages/vow/src/tasks.ts";
+import { answerNow, pays, setAllowance } from "./allowance.ts";
+import { budgetsFor, paidFor } from "../../../packages/vow/src/tasks.ts";
 import { approveService, checkService, connection, discoverService, draftService, removeService, siteOf, visited } from "./services.ts";
 import { enter, entryLink, readCookie, renew, signOutCookies, viewCookie, whoIs } from "./sessions.ts";
 import { viewState } from "./view.ts";
@@ -122,8 +122,9 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
   const act = ACTION.exec(path);
   if (act) return json(await runAction(request, env, target, act[1] as Door, act[2]!, readInput(request)));
   if (path === "/api/state") {
-    const { body, cookies } = await state(request, env, target);
-    return json({ ...(body as object), budgets: budgetsFor(readBudgets(env.MODEL_BUDGETS), String((body as { role?: string }).role ?? "")) }, { cookies });
+    const { body, cookies, paid } = await state(request, env, target);
+    const role = String((body as { role?: string }).role ?? ""), budgets = budgetsFor(readBudgets(env.MODEL_BUDGETS), role);
+    return json({ ...(body as object), budgets, ...(paid ? { paidBudgets: paidFor(budgets, role) } : {}) }, { cookies });
   }
   if (path === "/api/answer" && target.kind === "tenant" && target.w.site.kind === "wedding") return json(await answerNow(target.w, (await whoIs(target.w.env, request, target.w.db, target.w.site.label)).actor, url.searchParams), { headers: { "cache-control": "no-store" } });
   if ((path === "/api/memory" || path === "/api/memory/export") && target.kind === "tenant") {
@@ -158,10 +159,11 @@ async function get(request: Request, url: URL, env: Env, target: Target): Promis
   return response;
 }
 
-async function state(request: Request, env: Env, target: Target): Promise<{ body: unknown; cookies?: string[] }> {
+async function state(request: Request, env: Env, target: Target): Promise<{ body: unknown; cookies?: string[]; paid?: boolean }> {
   if (target.kind === "tenant") {
     const who = await whoIs(target.w.env, request, target.w.db, target.w.site.label);
-    return { body: await viewState(target.w, who.actor, who.operator), cookies: who.session && who.actor.role !== "helper" ? await renew(env, target.w.db, who.session) : who.session || !readCookie(env, request, "s") ? [] : signOutCookies(env) };
+    const [body, paid] = await Promise.all([viewState(target.w, who.actor, who.operator), pays(target.w, who.actor.role)]); // at the same moment, so it is one trip
+    return { body, paid, cookies: who.session && who.actor.role !== "helper" ? await renew(env, target.w.db, who.session) : who.session || !readCookie(env, request, "s") ? [] : signOutCookies(env) };
   }
   if (target.kind === "vow") {
     const { me, cookies } = await whoIsAccount(request, env);

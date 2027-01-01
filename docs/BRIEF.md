@@ -1,6 +1,6 @@
 # Owner's build brief, 30 and 31 December 2026
 
-**This is the authoritative brief**, condensed from the owner's messages of 30 December 2026, with [phases 4.5–4.9](#phases-45-to-49-hybrid-operations-added-31-december-2026) and [4.10–4.14](#phases-410-to-414-added-31-december-2026-late) added on 31 December, and [4.15–4.18](#phases-415-to-418-added-1-january-2027) on 1 January 2027. It replaces earlier scope where they differ. Official competition rules are separate, in [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md); everything here is a product choice. Status is in [ROADMAP.md](../ROADMAP.md) and [PROJECT_STATE.md](../PROJECT_STATE.md).
+**This is the authoritative brief**, condensed from the owner's messages of 30 December 2026, with [phases 4.5–4.9](#phases-45-to-49-hybrid-operations-added-31-december-2026) and [4.10–4.14](#phases-410-to-414-added-31-december-2026-late) added on 31 December, and [4.15–4.18](#phases-415-to-418-added-1-january-2027), the [real evaluation](#real-evaluation-with-sonnet-56-added-1-january-2027) and [reliability](#reliability-and-readiness-added-1-january-2027) on 1 January 2027. It replaces earlier scope where they differ. Official competition rules are separate, in [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md); everything here is a product choice. Status is in [ROADMAP.md](../ROADMAP.md) and [PROJECT_STATE.md](../PROJECT_STATE.md).
 
 ## Standing limits
 
@@ -171,6 +171,17 @@ Continue from commit `13eff01`. **Not allowed:** local models, paid calls, chang
 - [ ] Judge every limit from evidence. Never cut context only to save money
 - [ ] Sort tasks: no model, a cheaper one, Sonnet, perhaps Opus. Do not call Opus yet
 - [ ] A short [report](EVALUATION_REPORT.md), cleaned evidence only. Then set the approval back to zero and keep the record of spending
+
+## Reliability and readiness (added 1 January 2027)
+
+Continue from commit `89ca5b0`. Sonnet 5.6 is the confirmed first baseline. **Not allowed:** paid calls, deployment, DNS, AWS, local models, a visual redesign.
+
+- [ ] **Grading.** Look into the four failures. Recognise arithmetic from known facts, replaced decisions told as history, a fair question when things changed, and clear or unclear booking requests. Stay strict on invented facts, unapproved actions and forgotten details. Never change a rule only for the score. Keep the first results and grader. Independent examples that must pass and must fail. A fresh set of cases
+- [ ] **Long talks.** What matters in a long message survives: allergies, budgets, access, businesses to avoid, refusals, promises. Keep meaning, source, corrections and permissions, without needless history. Test early, middle and late
+- [ ] **Limits and time.** Explain or mend every difference between limits. 160,000 stays provisional. Find where the slowest 5% goes. Measure first words apart from the whole. Improve without weakening approval, memory or checks
+- [ ] **Failures** in plain words, with what to do. Keep the person's work. Nothing done twice
+- [ ] **Production plan** made again after the commit, and matching it. Do not deploy
+- [ ] **Next live runs prepared** and priced: the 12 hardest five times, the fresh set, and Opus only where judgement could be worth it
 
 ## Publication (added 31 December 2026)
 

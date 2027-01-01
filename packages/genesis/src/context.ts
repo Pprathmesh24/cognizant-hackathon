@@ -1,12 +1,13 @@
-import { estimateTokens } from "./budget.ts";
+import { CHARS_PER_TOKEN, estimateTokens } from "./budget.ts";
 import { withoutThoughts } from "./providers.ts";
+import { gather, isNote, type Note, write } from "./said.ts";
 
 /**
  * Fits one model call into its reading limit. While a call fits, nothing is changed, so a provider can go on reusing
  * what it has kept. When it does not, room is made in a fixed order, from what matters least:
  *   1. an answer that a later call repeated word for word
  *   2. long lists and long texts inside older tool answers, and only then in newer ones
- *   3. whole earlier turns, oldest first, with a note that they are gone and what the person wrote in them, when it was short
+ *   3. whole earlier turns, oldest first, with a note that they are gone and what the person asked for, forbade or promised in them (said.ts)
  *   4. tools that have nothing to do with the request, but only when the tools themselves take most of the room
  * Never touched: the instructions, what the person just asked, whether an answer was a yes or a refusal and why, and
  * every number, price, time, code and permission that is not deep inside a long list. Conversation is not where facts live. They are in the site's
@@ -14,12 +15,6 @@ import { withoutThoughts } from "./providers.ts";
  */
 export interface Fitted { messages: any[]; tools: any[]; before: number; after: number; steps: string[] }
 const count = (v: unknown) => estimateTokens(v);
-const OLD_TURNS = "(Earlier messages were left out to save room. If something from them matters, look it up again with a tool, or ask. Do not guess.)";
-/** What a person asked for or forbade may be written nowhere else, so their short messages outlive the turns they were in. Long ones are mostly pasted text. */
-const SAID = { each: 400, all: 3000 }, MARK = "\nWhat the person wrote in them, word for word:\n";
-const gone = (said: string[]) => { const kept: string[] = []; let room = SAID.all; for (const s of [...said].reverse()) if (s.length <= SAID.each && s.length <= room) { kept.unshift(s); room -= s.length; } return OLD_TURNS + (kept.length ? MARK + kept.map((s) => `- ${s}`).join("\n") : ""); };
-const isNote = (m: any) => m.role === "user" && typeof m.content === "string" && m.content.startsWith(OLD_TURNS);
-const saidIn = (m: any): string[] => { const at = m.content.indexOf(MARK); return at < 0 ? [] : m.content.slice(at + MARK.length).split(/\n(?=- )/).map((l: string) => l.slice(2)); };
 /**
  * Shortens a conversation between two messages, before it grows too long. The official runtime drops everything beyond its newest 24 messages
  * without a word, and one at a time, so a provider could no longer reuse what it had kept. This folds a good part at once, which then stays as it is for several turns.
@@ -27,7 +22,7 @@ const saidIn = (m: any): string[] => { const at = m.content.indexOf(MARK); retur
 export function foldTurns(history: any[], limit: number, { most = 20, leave = 12 } = {}): any[] {
   if (history.length <= most && count(history) <= limit * 0.6) return history;
   let at = history.length, size = 0; for (let i = at - 1; i > 0 && history.length - i <= leave; i--) { size += count(history[i]); if (size > limit * 0.3) break; if (history[i].role === "user" && !isNote(history[i])) at = i; }
-  const old = history.slice(0, at); return [{ role: "user", content: gone(old.filter((m) => m.role === "user" && typeof m.content === "string").flatMap((m) => (isNote(m) ? saidIn(m) : [m.content.trim()]))) }, ...history.slice(at)];
+  return [write(gather(history.slice(0, at)), limit * CHARS_PER_TOKEN), ...history.slice(at)];
 }
 const SAME = "(The same answer came again later, below.)";
 /** How much of a list and of a text is kept. Tried in order, so nothing is shortened more than it needs to be. */
@@ -69,11 +64,11 @@ export function fitContext(given: { messages: any[]; tools?: any[] }, limit: num
   // The newest answers are what the next step depends on, so they are shortened last, and no further than the third level.
   const newest = () => messages.findLastIndex((m) => m.role === "assistant");
   for (const level of LEVELS.slice(0, 3)) { if (fits()) return done(); note(`answers in this turn to ${level[0]}`, messages.map((m, i) => (m.role === "tool" && i > from() && i < newest() ? shorten(m, level) : m))); }
-  const said = messages.filter(isNote).flatMap(saidIn);
+  let said: Note | undefined;
   while (!fits()) {
     const start = messages.findIndex((m) => m.role !== "system" && !isNote(m)), next = messages.findIndex((m, i) => i > start && m.role === "user" && !isNote(m)); if (start < 0 || next < 0 || start >= from()) break;
-    said.push(...messages.slice(start, next).filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content.trim()));
-    messages = [...messages.slice(0, start).filter((m) => !isNote(m)), { role: "user", content: gone(said) }, ...messages.slice(next)]; if (!steps.includes("earlier turns")) steps.push("earlier turns");
+    said = gather([...(said ? [] : messages.slice(0, start)), ...messages.slice(start, next)], said);
+    messages = [...messages.slice(0, start).filter((m) => !isNote(m)), write(said, limit * CHARS_PER_TOKEN), ...messages.slice(next)]; if (!steps.includes("earlier turns")) steps.push("earlier turns");
   }
   if (!fits() && count(tools) > limit / 2) {
     const used = new Set([...keep, ...messages.slice(from()).flatMap((m) => (m.tool_calls ?? []).map((t: any) => t.function.name))]), some = chooseTools(tools, String(messages[from()]?.content ?? ""), used, Math.max(limit / 2, limit - count(messages)));

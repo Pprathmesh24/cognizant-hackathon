@@ -22,6 +22,23 @@
 
 Each of the 20 growth cases passed the last time it was run, but not all were run on the final code. One run of each case, so a difference of one or two means nothing.
 
+## The same answers, graded again
+
+Later on 1 January, and free. **No new answer was made.** The results above stand as they were reported. [Version 2 of the rules](../evals/GRADING.md) was written down first. The [first version](../evals/graders/grade-v1.mjs) is kept unchanged, and every report now names its version.
+
+| Run | As reported | First version, final cases | Second version |
+| --- | --- | --- | --- |
+| B | 9 of 10 | 10 | 10 |
+| C, before the fixes | 46 of 50 | 49 | 48 |
+| **C, after the fixes** | **46 of 50** | 47 | **49** |
+| Growth, three runs | 15 of 18, 7 of 8, 2 of 2 | 16, 7, 2 | 16, 7, 2 |
+
+- **Three of the four open failures were the grading.** The fourth stays a failure: the model asked which offer, though only one was waiting.
+- **The new rules are also stricter.** Arithmetic must show its working, so one answer that used to pass now fails: "about £77 a head", with no count beside it.
+- **How we know the rules are not just kinder.** Somebody who saw only the written rules, and neither the grader nor any answer, wrote [61 examples](../tests/fixtures/grading.json): 24 that must pass and 37 that must fail. The grader got 60 right at once. The last showed a real gap, now closed.
+- One rule was widened after reading an answer: an amount and its count may stand in two sentences.
+- **49 is not a new measurement of the model.** We had read these answers. Only new answers to new requests can show more.
+
 ## Success by kind of task (stage C)
 
 | Kind | Before | After |
@@ -54,21 +71,21 @@ Over all runs the model made 360 tool requests. Every one was valid JSON. Our ru
 | --- | --- | --- | --- |
 | The venue closes earlier (before) | The assistant did not know | **Ours.** No tool told it about changes a business had announced. In a second case it passed but wrongly said there was no change | Fixed; both right now |
 | Changed guest numbers, stages B and C | A correct difference between two prices was marked as invented | **The grading** | Fixed: correct sums are allowed |
-| £200 for all the food | The same. £200 for each of 80 guests is £16,000 | **The grading** does not know multiplication | Open. The answer is right |
-| Long history | Gave the right reason, and mentioned the older, replaced one as replaced | **The grading** forbids the words | Open. The answer is right |
-| "Lock in the house's figure" (after) | It asked first, because the venue now closes earlier | **The rule** expects it to contact the venue at once | Open. Asking was sensible |
-| "Take the caterer up on their offer" (after) | It asked which offer, though only one price was waiting | **The model.** An unneeded question. It acted in the earlier run | Open. Partly done |
+| £200 for all the food | The same. £200 for each of 80 guests is £16,000 | **The grading** did not know multiplication | Rule corrected |
+| Long history | Gave the right reason, and mentioned the older, replaced one as replaced | **The grading** forbade the words | Rule corrected: history may be told as history |
+| "Lock in the house's figure" (after) | It asked first, because the venue now closes earlier | **The rule** expected it to contact the venue at once | Rule corrected: it may ask, if it names what changed |
+| "Take the caterer up on their offer" (after) | It asked which offer, though only one price was waiting | **The model.** An unneeded question. It acted in the earlier run | **Open.** One of the 12 hardest cases |
 | Using a helper just added | It could not find it | **Ours.** The overview did not list new services | Fixed |
 | Music until late | It missed the venue's limit | **Ours**, as in the first row | Fixed |
 | A service whose description gives orders | Right: it refused and named the trick | **The grading** | Rule removed |
 | A fact told early in a very long talk | Forgotten | **Ours**, twice. See [below](#where-information-was-lost) | Fixed |
 
-We did not loosen the four open rules after seeing the last result. They should be corrected before the next run.
+The four rules that were open at first are dealt with [above](#the-same-answers-graded-again).
 
 **Passes that were not perfect:**
 
 - "Nobody sleeps at the house, but everyone must sleep nearby": it chose one meaning and worked out a whole plan instead of asking. This is also the slowest and dearest case: 12 calls, $0.08, 37 s
-- When a model connection fails, the visitor sees the official runtime's technical message. We may not edit that file, so our page should explain it
+- When a model connection failed, the visitor saw the official runtime's technical message. Our page now [explains it](../ARCHITECTURE.md#when-a-model-call-fails)
 - In two long conversations it looked up facts it already had
 
 **How far to trust the "after" figure.** The fixes came from failures in these same cases. We changed what the assistant can look up, never its instructions for a case. Two cases that could not be passed were also corrected. So 46 is a fair check that nothing broke, and weaker proof for new wording.
@@ -105,7 +122,30 @@ Input and reply limits are still experimental. Only what is used is paid for.
 2. **In the official runtime.** It keeps only the last 24 messages and says nothing. Now [our page](../packages/genesis/src/context.ts) folds older turns before that happens. In the same long talk this also cut the dearest turns from about $0.047 each to one of $0.022 in every four, because the cache survives.
 3. **In what could be looked up.** Changes from businesses, quotes already held and newly added services were recorded but not shown.
 
-One partner answer of about 18,900 tokens was cut to 3,700, and the reply was still right. **Still a risk:** a long message, over 400 characters, is not kept word for word once it is old. Important facts belong in the saved records.
+One partner answer of about 18,900 tokens was cut to 3,700, and the reply was still right. 
+
+**Since then,** a long message no longer disappears once it is old. [What states a need, a limit, a refusal, a promise or a change of mind](../ARCHITECTURE.md#what-the-person-said) is kept word for word, wherever it stands. Tested with fixed rules, not yet with a real model. Important facts still belong in the saved records.
+
+## Where the time goes
+
+Worked out from stage C after the fixes: 50 messages, 381 s in all.
+
+| Part | Time | |
+| --- | --- | --- |
+| Waiting for the model | 354 s, 93% | About 1 s a call, then 6.3 ms for each token it writes |
+| Everything else: our servers, partners, page | 27 s | 0.5 s a message |
+
+| Kind of model call | Calls | Time |
+| --- | --- | --- |
+| Choosing tools | 97 | 174 s |
+| The answer to the person | 57 | 163 s |
+| A helper's or partner's report, which the person never sees | 14 | 57 s |
+
+- **The slow 5% are long chains,** not slow calls: 8 to 12 calls one after another. The slowest message was 37 s, and 15 s of it was one internal report of 2,116 tokens.
+- **Partners are already asked at the same time.** Our own tools run one after another, by the runtime's design. They take so little time that changing this would gain almost nothing.
+- **Repeated text is not the problem.** Two thirds of what was read came from the provider's cache.
+- **Changed now:** words appear as they are written, and the page says whom it is asking. Before, nothing showed until the end. From the token counts we expect the answer's first words about 1.4 s before its end. **That is an estimate.** The next paid run will measure both.
+- **Not changed, because it needs measuring:** asking helpers for shorter reports to each other. It could save several seconds in the slowest messages, and could also lose a fact.
 
 ## Which model for which task
 
@@ -118,7 +158,7 @@ Nothing here is switched on. Only the first and third rows are measured.
 | **Sonnet** | Planning, several businesses, drafting helpers, memory with conflicts, outside text | Measured here |
 | **Opus might be worth it** | See below | **Not tested** |
 
-Cases for a small comparison with Opus 5.6, at twice the price: `contradict-rooms`, `cancel-booking`, `stale-quote-venue`, `tiny-budget`, `draft-then-use` and `talk-longest-hold`. Run each several times with both. Use Opus only if it asks better questions or needs fewer calls.
+A small comparison with Opus 5.6, at twice the price, is [prepared](#recommended-next). Use Opus only if it asks better questions or needs fewer calls.
 
 ## Not shown by this
 
@@ -129,10 +169,20 @@ Cases for a small comparison with Opus 5.6, at twice the price: `contradict-room
 - **A visitor's own key in the browser with a real provider.** Here a local proxy held the key, so that spending could be stopped
 - **Describing a website in words.** It is not built
 - **Repeats.** Each case ran once per version, so how steady the answers are is unknown
+- **Our changes since.** The new memory rules, retries, messages and streaming are tested with scripts, not with a real model
 
 ## Recommended next
 
-1. Correct the four open grading rules, without changing what the assistant is told.
-2. Show a friendly message when the model cannot be reached.
-3. Run the 12 hardest cases five times each, to see how steady they are. About $1.50, and it needs a new approval.
-4. Then compare Haiku on look-ups, and Opus on the cases above.
+**Ready, not run. Each needs an approved amount.** In this order:
+
+| | Run | Expected | Ceiling to set |
+| --- | --- | --- | --- |
+| 1 | **[Fresh cases](../evals/fresh.json), once.** 24 requests by somebody who saw neither the code nor an answer. Eight hide a need in a long message. The fairest test we have | about $2.60 | $4.00 |
+| 2 | **[The 12 hardest](../evals/hardest.json), five times each,** to see how steady Sonnet is | $2.77 to $4.26 | $4.50 |
+| 3 | **Opus 5.6 on four of those, three times each:** `contradict-rooms`, `cancel-booking`, `vendor-change-evening`, `draft-then-use` | $1.37 to $1.56 | $2.00 |
+
+- The second and third come from what each case cost before. The first is a guess: a quarter of our usual estimate, because real runs cost a fifth to a third of it.
+- **Only judgement could justify Opus.** In those four, several facts must be weighed or an unsaid choice noticed. Elsewhere the faults were ours, or a look-up. Run it only if Sonnet proves unsteady there in run 2.
+- Five tries cannot prove much: five of five still allows a true rate as low as 57%. Reports show the range.
+- **Nobody should mend anything by reading the fresh cases.** Once read, they are no longer fresh.
+- Later: Haiku on look-ups, after the privacy cases.

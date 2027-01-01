@@ -1,9 +1,9 @@
 import type { Budgets, Task } from "../../genesis/src/index.ts";
 
 /**
- * Provisional ceilings for each kind of work, in tokens for one call: the owner's proposals of 31 December
- * 2026. They are limits and not targets, and none has been measured on a hosted model yet. `inUse` says
- * whether anything asks for it today. `was` is the proposal where a measurement made us change it.
+ * Ceilings for each kind of work, in tokens for one call: the owner's proposals of 31 December 2026. They are limits and not targets.
+ * `inUse` says whether anything asks for it today. `was` is the proposal where a measurement made us change it. Measured with Claude
+ * Sonnet 5.6 on 1 January 2027: a guest's call read at most 4,573 and wrote 346, a couple's 22,453 and 1,520, a helper's report 2,116.
  */
 export const TASKS = {
   guest_faq: { input: 1_000, output: 150, inUse: false, note: "Answered from the records with no model. The assistant's own instructions already need about 2,600." },
@@ -25,6 +25,16 @@ export const LADDERS: Record<string, { ask: Task[]; draft: Task[] }> = {
   delegate: { ask: pick("planning"), draft: pick("agent_draft") },
   guest: { ask: pick("guest_question"), draft: [] },
 };
+
+/**
+ * The page's limits when the couple pays. The server refuses a call above the last step of the ladder, so the page makes room before it gets there,
+ * instead of sending something that will be turned away. Both count the same text in the same way.
+ */
+export function paidFor(base: Budgets, role: string): Budgets {
+  const ladder = LADDERS[role]; if (!ladder) return base;
+  const under = (b: { input: number; output: number; calls: number }, t: Task | undefined) => (t ? { ...b, input: Math.min(b.input, t.input), output: Math.min(b.output, t.output) } : b), top = ladder.ask.at(-1);
+  return { ...base, tasks: { chat: under(base.tasks.chat, top), tool: under(base.tasks.tool, top), partner: under(base.tasks.partner, top), draft: under(base.tasks.draft, ladder.draft.at(-1)) } };
+}
 
 /** The page's own limits for one message. A guest's question is short and may not set off a long chain of calls. */
 export function budgetsFor(base: Budgets, role: string): Budgets {

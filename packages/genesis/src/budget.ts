@@ -1,5 +1,6 @@
 import { costOf, type Price } from "./allowance.ts";
 import { fitContext } from "./context.ts";
+import { explain, type Failure, failure, ModelFailure, passing } from "./failures.ts";
 import { providerFetch } from "./providers.ts";
 
 /**
@@ -64,7 +65,7 @@ export class Workflow {
   readonly budgets: Budgets; calls = 0; tokens = 0; measured = 0; retries = 0; stopped: string | null = null;
   private held = 0; private heldUsd = 0; readonly kinds: Record<TaskKind, { calls: number; input: number; output: number }>;
   /** What this message has cost so far, when the price is known. `usd` is the most it may cost. */
-  spent = 0; fitted: string[] = []; private asked = new Map<string, number>(); readonly price: Price | null; readonly usd: number | null;
+  spent = 0; fitted: string[] = []; /** A call to the model that failed for good, and how often one was sent again because the service was busy or away. */ failure: Failure | null = null; resent = 0; private asked = new Map<string, number>(); readonly price: Price | null; readonly usd: number | null;
   constructor(budgets: Budgets = BUDGETS, { price = null, usd = null }: { price?: Price | null; usd?: number | null } = {}) { this.budgets = budgets; this.price = price; this.usd = usd; const none = () => ({ calls: 0, input: 0, output: 0 }); this.kinds = { chat: none(), tool: none(), partner: none(), draft: none() }; }
 
   stop(why: string): never { this.stopped ??= why; throw new BudgetStop(why); }
@@ -88,7 +89,7 @@ export class Workflow {
     const input = usage?.input ?? t.input, output = usage?.output ?? t.output, used = this.kinds[t.kind];
     this.tokens += input + output; this.spent += this.cost(input, output, usage?.read, usage?.write); used.input = Math.max(used.input, input); used.output = Math.max(used.output, output); if (usage?.measured) this.measured++;
   }
-  report() { return { calls: this.calls, tokens: this.tokens, measured_calls: this.measured, retries: this.retries, stopped: this.stopped, made_room: this.fitted, usd: this.price ? this.spent : null, largest: this.kinds, limits: this.budgets }; }
+  report() { return { calls: this.calls, tokens: this.tokens, measured_calls: this.measured, retries: this.retries, resent: this.resent, failed: this.failure?.kind ?? null, stopped: this.stopped, made_room: this.fitted, usd: this.price ? this.spent : null, largest: this.kinds, limits: this.budgets }; }
 }
 
 export interface ModelReply { content: string; toolCalls: Array<{ function: { name: string; arguments?: string } }>; finishReason?: string | null; model?: string | null; usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number } } | null }
@@ -99,7 +100,8 @@ const isObject = (text: string | undefined) => { if (!text) return true; try { r
 
 /** Why a reply must not be used, or null. A cut or malformed tool call never runs, because half an argument can still look like a request. */
 export function unusable(r: ModelReply, must: string | null = null): string | null {
-  const cut = r.finishReason === "length" || r.finishReason === "max_tokens";
+  // A list of calls whose end never came may lack some of them.
+  const cut = r.finishReason === "length" || r.finishReason === "max_tokens" || (r.finishReason === null && r.toolCalls.length > 0);
   if (cut && (r.toolCalls.length || must || !r.content.trim())) return "was cut short";
   if (r.toolCalls.some((t) => !isObject(t.function.arguments))) return "was not valid JSON";
   if (must && (r.toolCalls.length !== 1 || r.toolCalls[0]!.function.name !== must)) return "was not the draft it had to be";
@@ -107,36 +109,52 @@ export function unusable(r: ModelReply, must: string | null = null): string | nu
 }
 
 /** Sends one call with an output limit, and for a draft the one tool it must fill in. The client itself takes neither, so its request is completed on the way out. */
-function send(client: Client, r: ModelRequest, max: number, must: string | null, field: string): Promise<ModelReply> {
+function send(client: Client, r: ModelRequest, max: number, must: string | null, field: string, seen: { wait?: number }): Promise<ModelReply> {
   const real = globalThis.fetch, spoken = providerFetch(real);
-  globalThis.fetch = ((url: any, init: any) => spoken(url, { ...init, body: JSON.stringify({ ...JSON.parse(init.body), [field]: max, ...(must ? { tool_choice: { type: "function", function: { name: must } } } : {}) }) })) as typeof fetch;
+  globalThis.fetch = ((url: any, init: any) => spoken(url, { ...init, body: JSON.stringify({ ...JSON.parse(init.body), [field]: max, ...(must ? { tool_choice: { type: "function", function: { name: must } } } : {}) }) }).then((a) => { if (!a.ok) seen.wait = Number(a.headers.get("retry-after")) * 1000 || undefined; return a; })) as typeof fetch;
   // The client reaches fetch before it first waits, so nothing else on the page ever sees this.
   try { return client.chat(r); } finally { globalThis.fetch = real; }
 }
+
+/** What the page may show while a message is being worked on. */
+export interface Live { /** The front agent's words so far in this step. Empty when a new step begins. */ words?: (text: string) => void; /** A call failed and will be sent again. */ again?: (f: Failure) => void; pause?: (ms: number, signal?: AbortSignal) => Promise<void> }
+/** Waits before a call is sent again. Two more tries, and never longer than a person would sit through. */
+const WAITS = [1000, 4000], LONGEST_WAIT = 10_000;
+const rest = (ms: number, signal?: AbortSignal) => new Promise<void>((done, no) => { const t = setTimeout(() => { signal?.removeEventListener("abort", stop); done(); }, ms), stop = () => { clearTimeout(t); no(signal!.reason); }; if (signal?.aborted) stop(); else signal?.addEventListener("abort", stop, { once: true }); });
 
 /**
  * The same model client, inside a budget. `must` names the one tool a reply has to fill in when an agent
  * draft is due: its arguments are the draft, as JSON, and any other words are dropped.
  */
-export function withBudget<C extends Client>(client: C, workflow: Workflow, kind: (r: ModelRequest) => TaskKind, must: (r: ModelRequest) => string | null = () => null): C {
+export function withBudget<C extends Client>(client: C, workflow: Workflow, kind: (r: ModelRequest) => TaskKind, must: (r: ModelRequest) => string | null = () => null, live: Live = {}): C {
   let field = "max_tokens";
   const chat = async (r: ModelRequest): Promise<ModelReply> => {
-    const task = kind(r), due = must(r); let force = due, note: string | null = null, tries = 0, adjusted = 0;
+    const task = kind(r), due = must(r); let force = due, note: string | null = null, tries = 0, adjusted = 0, sent = 0, share = 1;
+    const fail = (f: Failure, cause?: unknown): never => { workflow.failure ??= f; throw new ModelFailure(f, cause); };
     for (;;) {
       // Room is made only for this step's own limit. When the whole request runs out, it stops and says so.
-      const limit = workflow.budgets.tasks[task].input, fit = fitContext({ messages: r.messages, tools: r.tools }, limit - (note ? 80 : 0), { keep: due ? [due] : [] }); if (fit.steps.length) workflow.fitted.push(`${task}: ${fit.before} to ${fit.after} tokens (${fit.steps.join(", ")})`);
-      const messages = note ? [...fit.messages, { role: "user", content: note }] : fit.messages, ticket = workflow.open(task, estimateTokens([messages, fit.tools])); let reply: ModelReply;
-      try { reply = await send(client, { ...r, messages, ...(r.tools ? { tools: fit.tools } : {}) }, ticket.output, force, field); }
+      const limit = Math.floor(workflow.budgets.tasks[task].input * share), fit = fitContext({ messages: r.messages, tools: r.tools }, limit - (note ? 80 : 0), { keep: due ? [due] : [] }); if (fit.steps.length) workflow.fitted.push(`${task}: ${fit.before} to ${fit.after} tokens (${fit.steps.join(", ")})`);
+      const messages = note ? [...fit.messages, { role: "user", content: note }] : fit.messages, ticket = workflow.open(task, estimateTokens([messages, fit.tools])); let reply: ModelReply; const seen: { wait?: number } = {}; let said = "";
+      const shown = r.onContentDelta && live.words ? { onContentDelta: (t: string) => { said += t; live.words!(said); r.onContentDelta(t); } } : {}; if (r.onContentDelta) live.words?.("");
+      try { reply = await send(client, { ...r, ...shown, messages, ...(r.tools ? { tools: fit.tools } : {}) }, ticket.output, force, field, seen); }
       catch (e) {
         const status = Number((e as { status?: number }).status), refused = status >= 400 && status < 500; workflow.close(ticket, refused ? { input: 0, output: 0 } : null);
         // Some providers name the limit differently, and some cannot be told which tool to use. The rules for the reply stay the same.
-        if (status === 400 && adjusted++ < 2) { if (field === "max_tokens" && /max_completion_tokens/.test(String((e as { body?: string }).body))) { field = "max_completion_tokens"; continue; } if (force) { force = null; continue; } }
-        throw e;
+        // A connection that broke after the first words was an answer that stopped halfway.
+        const known = explain(e), f = known.kind === "down" && said ? failure("interrupted") : known;
+        if (f.kind === "other" && status === 400 && adjusted++ < 2) { if (field === "max_tokens" && /max_completion_tokens/.test(String((e as { body?: string }).body))) { field = "max_completion_tokens"; continue; } if (force) { force = null; continue; } }
+        // Stopped on purpose: by the person, or by the message's own clock.
+        if (r.signal?.aborted || (e as Error).name === "AbortError") throw e;
+        // This model reads less than we allow. Make more room, once.
+        if (f.kind === "too_long" && share === 1) { share = 0.5; workflow.retries++; continue; }
+        if (!passing(f) || sent >= WAITS.length) fail(f, e);
+        workflow.resent++; live.again?.(f); await (live.pause ?? rest)(Math.min(LONGEST_WAIT, Math.max(WAITS[sent++]!, seen.wait ?? 0)), r.signal); continue;
       }
       const u = reply.usage, known = Number.isFinite(u?.prompt_tokens) && Number.isFinite(u?.completion_tokens);
       workflow.close(ticket, known ? { input: u!.prompt_tokens!, output: u!.completion_tokens!, read: u!.prompt_tokens_details?.cached_tokens, write: u!.prompt_tokens_details?.cache_write_tokens, measured: true } : { input: ticket.input, output: estimateTokens([reply.content, reply.toolCalls]) });
       // A site's own notice, such as "the free allowance is used up", is for the person. Trying again would not help.
-      if (due && reply.model === "notice") workflow.stop(reply.content);
+      if (reply.model === "notice") { if (due) workflow.stop(reply.content); fail({ kind: "notice", what: reply.content.slice(0, 400), todo: "" }); }
+      if (reply.finishReason === "content_filter" && !reply.content.trim()) fail(failure("declined"));
       const bad = unusable(reply, due);
       if (!bad) for (const t of reply.toolCalls) workflow.again(String(r.messages[0]?.content ?? "").slice(0, 200), t.function.name, t.function.arguments);
       if (!bad) return due ? { ...reply, content: "" } : (reply.finishReason === "length" || reply.finishReason === null) && reply.content ? { ...reply, content: `${reply.content.trimEnd()}… (This answer was cut short.)` } : reply;

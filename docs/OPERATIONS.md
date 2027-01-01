@@ -171,6 +171,8 @@ To undo: remove the connector in Claude, remove the app under the Google account
 | B | 10 of the unseen conversations, in the real website | $0.01 | $0.24 | $0.50 |
 | C | All 50 | $0.05 | $0.92 | $1.85 |
 | Growth | 20 on drafting, unknown services, a booking and very long talks | $0.07 | About $1.40 | $2.80 |
+| Fresh | 24 new ones, written without seeing the code | $0.13 | *Not run.* About $2.60 | $5.20 |
+| Hardest | The 12 hardest, five times each. `--repeat` changes that | $0.20 | *Not run.* $2.77 to $4.26 | $5.54 to $8.53 |
 
 The estimates are Sonnet's measured cost at the other model's price. Another model may take more calls or write more.
 
@@ -178,11 +180,11 @@ The estimates are Sonnet's measured cost at the other model's price. Another mod
 2. The key goes in `.env.local`, which is never committed: `ANTHROPIC_API_KEY=`, `OPENAI_API_KEY=` or `OPENROUTER_API_KEY=`, and `VOW_DEFAULT_PROVIDER=anthropic`. Then `chmod 600 .env.local`.
 3. After a yes to an amount for one model, Claude Code writes it in `.private/paid-approval.json`, such as `{"anthropic/claude-sonnet-5-6": 5}`. That file is private and never committed. **The amount is for all runs together**, and earlier spending counts: after the first round, $0.50 more means writing 5.09.
 4. Stage A: `npm run eval:smoke -- --provider anthropic --model claude-sonnet-5-6 --max-usd 0.15 --max-calls 10 --live-paid`
-5. Stage B, only if A passes: `npm run evals -- --stage B --provider anthropic --model claude-sonnet-5-6 --max-usd 0.60 --max-calls 150 --live-paid`. Then `--stage C`, or `--stage growth`.
+5. Stage B, only if A passes: `npm run evals -- --stage B --provider anthropic --model claude-sonnet-5-6 --max-usd 0.60 --max-calls 150 --live-paid`. Then `--stage C`, `growth`, `fresh` or `hardest`.
 6. To repeat only some cases, add `--only plain-dinner,long-chat --as a-new-name`. To go on after an interruption, add `--resume`. Finished cases are saved as they end.
 7. Afterwards, delete `.private/paid-approval.json`. **Keep `.private/paid-runs.json`**, the record of what was spent.
 
-What protects the money: one paid run at a time; the most a call could cost is set aside, and written down, before it is sent; a dropped connection or a stopped run counts in full; a run stops before a call that could pass a ceiling, and at once if the provider refuses. It never moves to another provider. `npm run keys:check` looks for the keys in everything we publish, build, deploy or report. Conversations are kept in `.private/evals/`.
+What protects the money: one paid run at a time; the most a call could cost is set aside, and written down, before it is sent; a dropped connection or a stopped run counts in full; a run stops before a call that could pass a ceiling, and at once if the provider refuses. It never moves to another provider. `npm run keys:check` looks for the keys in everything we publish, build, deploy or report. Conversations are kept in `.private/evals/`, with everything the grader saw. `node tools/regrade.mjs FOLDER` grades a saved run again with both versions, for free.
 
 ## Letting couples pay for guests
 

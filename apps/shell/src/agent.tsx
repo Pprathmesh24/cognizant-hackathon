@@ -2,19 +2,20 @@ import { createContext, type FormEvent, type ReactNode, useCallback, useContext,
 import { priceOf } from "../../../packages/genesis/src/providers.ts";
 import { type Budgets, withBudget, Workflow } from "../../../packages/genesis/src/budget.ts";
 import { foldTurns } from "../../../packages/genesis/src/context.ts";
+import { explain } from "../../../packages/genesis/src/failures.ts";
 import { understand } from "../../../packages/vow/src/answers.ts";
 import { byok, getReview, runtime } from "./api.ts";
 import { Dialog } from "./parts.tsx";
 import { Settings } from "./settings.tsx";
 import { visit } from "./visit.ts";
 
-export interface Turn { who: "you" | "agent" | "problem"; text: string; ms?: number; path?: string[]; /** Answered from the details, with no model. */ asked?: string }
+export interface Turn { who: "you" | "agent" | "problem"; text: string; ms?: number; path?: string[]; /** Answered from the details, with no model. */ asked?: string; /** The message that failed, to send again. */ again?: string }
 interface Consent { kind: "consent"; label: string; host: string; request: string; attached: Record<string, any>; done: (a: string) => void }
 /** One write waiting for a person. `sly` is what the agents would send with it; the server picks out what the action may read. */
 interface Confirm { kind: "confirm"; action: string; args: any; final: boolean; shown: { ok: true; title: string; lines: string[]; approval: string } | { ok: false; reason: string }; done: (a: Answer) => void }
 type Answer = { approval?: string; reason?: string };
 interface Window_ { kind: "window"; label: string; host: string; url: string; opened: (w: Window) => void; stop: () => void }
-interface Agent { turns: Turn[]; busy: boolean; open: boolean; setOpen: (o: boolean) => void; send: (text: string, model?: boolean) => Promise<void>; model: string; events: any[]; spent: ReturnType<Workflow["report"]> | null; ready: boolean; restart: () => void }
+interface Agent { turns: Turn[]; busy: boolean; open: boolean; setOpen: (o: boolean) => void; send: (text: string, model?: boolean) => Promise<void>; /** Sends the failed message again. */ retry: () => void; /** What is known so far: the words that have arrived, and what is being done. */ live: { words: string; doing: string }; model: string; events: any[]; spent: (ReturnType<Workflow["report"]> & { first_words_ms: number | null; answer_began_ms: number | null; whole_ms: number | null }) | null; ready: boolean; restart: () => void }
 
 const Ctx = createContext<Agent>(null as never);
 export const useAgent = () => useContext(Ctx);
@@ -30,7 +31,7 @@ function draftDue(messages: any[]): string | null {
   const brief = v?.result && typeof v.result === "object" ? v.result : v; return brief?.ok && brief[rule[0]] ? rule[1] : null;
 }
 
-export function AgentProvider({ version, eventRef, budgets, details, children }: { version: string; eventRef: string; budgets: Budgets; /** This site keeps a wedding's details, so everyday questions need no model. */ details?: boolean; children: ReactNode }) {
+export function AgentProvider({ version, eventRef, budgets, paid, details, children }: { version: string; eventRef: string; budgets: Budgets; /** The smaller limits that hold when the couple pays for this person. With the visitor's own key they do not. */ paid?: Budgets; /** This site keeps a wedding's details, so everyday questions need no model. */ details?: boolean; children: ReactNode }) {
   const engine = useRef<any>(null);
   const attached = useRef<Record<string, any>>({});
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -51,21 +52,32 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
   /** The price of the visitor's own model, when it is a published one. */
   const ceiling = useRef<{ price: ReturnType<typeof priceOf>; usd: number }>({ price: null, usd: MOST_USD });
   const [spent, setSpent] = useState<Agent["spent"]>(null);
+  const limits = useRef(budgets), [live, setLive] = useState({ words: "", doing: "" });
+  /** When the person pressed Send, and when the first words of any kind and of the answer itself came up. */
+  const clock = useRef({ from: 0, first: 0, answer: 0 });
+  const working = useRef({
+    words: (words: string) => { const c = clock.current, now = performance.now(); if (!words) c.answer = 0; else { c.first ||= now; c.answer ||= now; } setLive((l) => ({ ...l, words })); },
+    again: () => setLive((l) => ({ ...l, doing: "The AI service is slow to answer. Trying again" })),
+  });
+  /** What the person agreed to in this message, by action, and which of it was carried out. Nothing in it may be done twice. */
+  const agreed = useRef(new Map<string, string>()), did = useRef<string[]>([]), failed = useRef<{ text: string; at: number; clean: boolean } | null>(null);
 
   useEffect(() => {
     let current = true;
     const load = async () => {
       const [{ Engine, TraceBus }, keys, transport] = await Promise.all([runtime(), byok(), import(/* @vite-ignore */ "/runtime/action-transport.js" as string) as Promise<any>]);
       const saved = keys.loadTabByokSetup(keys.getSelectedByokProfile());
+      limits.current = saved.key ? budgets : paid ?? budgets;
       ceiling.current = { price: saved.key ? priceOf(saved.router, saved.model) : null, usd: MOST_USD };
       const next = new Engine({ originUrl: location.origin, trace: new TraceBus(), byokKey: saved.key, routerOverride: saved.router, modelOverride: saved.model });
+      next.trace.addEventListener("event", (ev: any) => { const x = ev.detail; if (x.kind === "remote_call" && x.phase === "start") setLive((l) => ({ ...l, doing: `Asking ${String(x.brand || x.network).slice(0, 60)}` })); else if (x.kind === "remote_call" && x.phase === "end") setLive((l) => ({ ...l, doing: "" })); });
       next.onConsent = (info: any) => new Promise((done) => { const q: Consent = { kind: "consent", label: info.peerLabel, host: info.peerOrigin, request: info.requestText, attached: { ...attached.current }, done: (a) => { drop(q); done(a); } }; put(q); });
       // The server's own account of a write comes first. An ordinary write that it refuses goes back to the assistant and nobody is asked.
       // Anything irreversible is always put to a person, as the specification requires (section 3.1), even when it cannot go ahead.
       const show = async (action: string, args: any, sly: any, final: boolean, signal?: AbortSignal): Promise<Answer> => { const shown = await getReview(action, args, sly); return shown.ok || final ? question(action, args, shown, final, signal) : { reason: shown.reason }; };
       const question = (action: string, args: any, shown: Confirm["shown"], final: boolean, signal?: AbortSignal) => new Promise<Answer>((resolve) => {
         if (signal?.aborted) return resolve({});
-        const done = (a: Answer) => { signal?.removeEventListener("abort", stop); drop(q); resolve(a); }, stop = () => done({});
+        const done = (a: Answer) => { signal?.removeEventListener("abort", stop); drop(q); if (a.approval && shown.ok) agreed.current.set(action, shown.title); resolve(a); }, stop = () => done({});
         const q: Confirm = { kind: "confirm", action, args, shown, final, done };
         signal?.addEventListener("abort", stop, { once: true }); put(q);
       });
@@ -85,7 +97,7 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
       next._makeCtx = (o: any) => {
         if (o?.composition) turn.current = o.composition;
         const front = o.isTop ? String(o.network.getAgentSpec(o.network.findFrontMan())?.instructions ?? "").trim() : "";
-        return make({ ...o, llm: withBudget(o.llm, (flow.current ??= new Workflow(budgets, ceiling.current)), (r) => !o.isTop ? "partner" : r.tools?.some((t) => /^website_propose_(capability|service_helper)$/.test(t.function.name)) ? "draft" : front && String(r.messages[0]?.content).startsWith(front) ? "chat" : "tool", (r) => (o.isTop ? draftDue(r.messages) : null)) });
+        return make({ ...o, llm: withBudget(o.llm, (flow.current ??= new Workflow(limits.current, ceiling.current)), (r) => !o.isTop ? "partner" : r.tools?.some((t) => /^website_propose_(capability|service_helper)$/.test(t.function.name)) ? "draft" : front && String(r.messages[0]?.content).startsWith(front) ? "chat" : "tool", (r) => (o.isTop ? draftDue(r.messages) : null), working.current) });
       };
       approve.current = ({ definition, args, sly, signal, resolve }) => {
         const key = JSON.stringify([definition.name, args]), before = answered.current.get(key);
@@ -96,7 +108,7 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
       transport.setActionWindowPrompt(({ url, origin, brand, signal }: any) => new Promise((resolve, reject) => {
         const stop = () => { drop(q); reject(new Error("Action window cancelled; action not started.")); };
         signal?.addEventListener("abort", stop, { once: true });
-        const opened = (w: Window) => { signal?.removeEventListener("abort", stop); drop(q); resolve(w); };
+        const opened = (w: Window) => { did.current.push(`A booking window for ${q.label} was opened. Look up what came of it`); signal?.removeEventListener("abort", stop); drop(q); resolve(w); };
         const q: Window_ = { kind: "window", label: brand || new URL(origin).host, host: new URL(origin).host, url, opened, stop }; put(q);
       }));
       await next.loadTop();
@@ -106,9 +118,9 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
       setModel(saved.key || saved.model ? saved.model || "your own model" : String(next.top.network.config.llm_config?.model_name ?? ""));
       (window as any).__vow = { engine: next };
     };
-    loading.current = load().catch((e) => { setTurns((t) => [...t, { who: "problem", text: `The assistant could not start: ${e.message}` }]); });
+    loading.current = load().catch((e) => { setTurns((t) => [...t, { who: "problem", text: "The assistant could not start. Check your connection, then reload the page. Everything else on the page still works." }]); console.error(e); });
     return () => { current = false; };
-  }, [version, setup, JSON.stringify(budgets)]);
+  }, [version, setup, JSON.stringify(budgets), JSON.stringify(paid)]);
 
   const approve = useRef<((d: any) => void) | null>(null);
   useEffect(() => {
@@ -129,10 +141,17 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
     return () => removeEventListener("private-context", note);
   }, []);
 
+  useEffect(() => {
+    const note = (e: Event) => { const { name, ok } = (e as CustomEvent).detail ?? {}; if (ok === false || !name) return; const what = agreed.current.get(name)?.replace(/\?$/, "") ?? name.replaceAll("_", " ").replace(/^./, (c: string) => c.toUpperCase()); did.current.push(ok ? what : `${what}, which may have gone through. Check before asking again`); };
+    addEventListener("site-changed", note);
+    return () => removeEventListener("site-changed", note);
+  }, []);
+
   const said = useRef(0);
-  const send = useCallback(async (text: string, model = false) => {
-    setOpen(true); setBusy(true); attached.current = {}; answered.current.clear(); const budget = (flow.current = new Workflow(budgets, ceiling.current));
-    setTurns((t) => [...t, { who: "you", text }]);
+  const send = useCallback(async (text: string, model = false, again = false) => {
+    setOpen(true); setBusy(true); setLive({ words: "", doing: "" }); attached.current = {}; answered.current.clear(); agreed.current.clear(); did.current = []; clock.current = { from: performance.now(), first: 0, answer: 0 };
+    // Sent again, the message stays where it is, and what went wrong makes way for the new answer.
+    setTurns((t) => (again ? t.slice(0, t.findLastIndex((x) => x.who === "you") + 1) : [...t, { who: "you", text }]));
     if (details && !model) {
       const known = understand(text, !said.current++);
       // The page sends which facts it wants, never the question. Details come from the server, so an old page cannot give an old answer.
@@ -147,24 +166,35 @@ export function AgentProvider({ version, eventRef, budgets, details, children }:
     // The page may start loading a newer network while an older one is still arriving. A question must meet the newest.
     for (let seen: unknown = null; seen !== loading.current; ) { seen = loading.current; await loading.current; await new Promise((r) => setTimeout(r)); }
     const e = engine.current;
-    if (!e) return setBusy(false);
-    e.history = foldTurns(e.history, budgets.tasks.chat.input);
+    if (!e) { failed.current = { text, at: -2, clean: true }; setTurns((t) => [...t, { who: "problem", text: "The assistant has not started, so this was not sent. Check your connection, then try again.", again: text }]); setSetup((n) => n + 1); return setBusy(false); }
+    // A page that now has other limits, such as an allowance that began or ended, uses them from this message on.
+    const budget = (flow.current = new Workflow(limits.current, ceiling.current));
+    // If nothing came of the first try, the assistant need not read about it. Otherwise it must know what is already done.
+    if (again && failed.current?.clean && e.history.length === failed.current.at + 2) e.history = e.history.slice(0, failed.current.at); failed.current = null;
+    e.history = foldTurns(e.history, limits.current.tasks.chat.input);
     const from = e.trace.events.length, started = performance.now();
     try {
       const result = await e.runTurn(text, { slyData: { event_ref: eventRef } });
       const path = [...new Set(e.trace.events.slice(from).filter((x: any) => x.kind === "agent" && x.phase === "end").map((x: any) => String(x.agent ?? x.name)))] as string[];
-      setTurns((t) => [...t, { who: "agent", text: result.text, ms: performance.now() - started, path }, ...(budget.stopped ? [{ who: "problem" as const, text: `One step did not finish: ${budget.stopped} That step saved nothing.` }] : [])]);
+      setTurns((t) => [...t, { who: "agent", text: result.text, ms: performance.now() - started, path }, ...(budget.stopped || budget.failure ? [{ who: "problem" as const, text: `One step did not finish: ${budget.stopped ?? budget.failure!.what} That step saved nothing.` }] : [])]);
     } catch (error) {
-      setTurns((t) => [...t, { who: "problem", text: budget.stopped ? `I had to stop. ${budget.stopped} Nothing more was done. Anything you approved before that is on the page.` : `That did not finish: ${(error as Error).message}` }]);
+      const f = budget.stopped ? { what: `I had to stop. ${budget.stopped}`, todo: "Nothing more was done." } : explain(error), done = [...new Set(did.current)];
+      const so = done.length ? `Already done, and it stays: ${done.join("; ")}.` : "Nothing was changed or booked.";
+      // The runtime forgets a message that failed. The person should not have to repeat it, and nothing that was done may be done again.
+      failed.current = { text, at: e.history.length, clean: !done.length };
+      e.history.push({ role: "user", content: text }, { role: "assistant", content: done.length ? `(This message was not finished. Already done, and not to be done again: ${done.join("; ")}. Look up how things stand before going on.)` : "(This message was not finished. Nothing was changed.)" });
+      setTurns((t) => [...t, { who: "problem", text: [f.what, so, f.todo].filter(Boolean).join(" "), again: text }]);
     }
-    setSpent(budget.report()); if ((window as any).__vow) (window as any).__vow.spent = budget.report();
+    const c = clock.current, after = (t: number) => (t ? Math.round(t - c.from) : null), report = { ...budget.report(), first_words_ms: after(c.first), answer_began_ms: after(c.answer), whole_ms: after(performance.now()) };
+    setSpent(report); if ((window as any).__vow) (window as any).__vow.spent = report; setLive({ words: "", doing: "" });
     setEvents(e.trace.events.slice(from));
     setBusy(false);
     dispatchEvent(new CustomEvent("turn-finished"));
-  }, [eventRef, details, JSON.stringify(budgets)]);
+  }, [eventRef, details]);
+  const retry = () => { const f = failed.current; if (f && !busy) void send(f.text, true, true); };
 
   return (
-    <Ctx.Provider value={{ turns, busy, open, setOpen, send, model, events, spent, ready: !!model, restart: () => setSetup((n) => n + 1) }}>
+    <Ctx.Provider value={{ turns, busy, open, setOpen, send, retry, live, model, events, spent, ready: !!model, restart: () => setSetup((n) => n + 1) }}>
       {children}
       {ask?.kind === "consent" && (
         <Dialog title={`Contact ${ask.label}?`} onClose={() => ask.done("decline")}>
@@ -230,7 +260,7 @@ export function Assistant({ name, samples }: { name: string; samples: string[] }
   const [text, setText] = useState("");
   const [settings, setSettings] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [a.turns, a.busy]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [a.turns, a.busy, a.live]);
   const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t || a.busy) return; setText(""); void a.send(t); };
   if (!a.open) return <button className="ask-open" onClick={() => a.setOpen(true)}>Ask {name}</button>;
   return (
@@ -240,8 +270,8 @@ export function Assistant({ name, samples }: { name: string; samples: string[] }
       <p className="model-note">{a.model === "scripted-fixture" ? "Replies here come from a scripted test fixture, not an AI model." : a.model ? `Model: ${a.model}` : "Starting…"}</p>
       <div className="turns" role="log">
         {a.turns.length === 0 && <div className="samples">{samples.map((s) => <button key={s} onClick={() => void a.send(s)}>{s}</button>)}</div>}
-        {a.turns.map((t, i) => <div key={i} className={`turn ${t.who}`}><p>{t.text}</p>{t.path && t.path.length > 0 && <small>{t.path.map((p) => p.replaceAll("_", " ")).join(", ")} in {(t.ms! / 1000).toFixed(1)} s</small>}{t.asked && <small>From the wedding details. No model was used. {i === a.turns.length - 1 && !a.busy && <button className="link" onClick={() => void a.send(t.asked!, true)}>Ask the assistant instead</button>}</small>}</div>)}
-        {a.busy && <div className="turn agent"><p className="working">Working on it</p></div>}
+        {a.turns.map((t, i) => <div key={i} className={`turn ${t.who}`}><p>{t.text}</p>{t.path && t.path.length > 0 && <small>{t.path.map((p) => p.replaceAll("_", " ")).join(", ")} in {(t.ms! / 1000).toFixed(1)} s</small>}{t.asked && <small>From the wedding details. No model was used. {i === a.turns.length - 1 && !a.busy && <button className="link" onClick={() => void a.send(t.asked!, true)}>Ask the assistant instead</button>}</small>}{t.again && i === a.turns.length - 1 && !a.busy && <button className="link" onClick={a.retry}>Try again</button>}</div>)}
+        {a.busy && <div className="turn agent">{/* Shown as it arrives, and read out once, when it is whole. */}{a.live.words.trim() && <div className="arriving" aria-hidden="true">{a.live.words}</div>}<p className="working">{a.live.doing || "Working on it"}</p></div>}
         <div ref={end} />
       </div>
       <form onSubmit={submit}>
