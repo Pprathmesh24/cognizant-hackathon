@@ -26,7 +26,7 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 
 | Command | What it does | Time here |
 | --- | --- | --- |
-| `npm run verify` | Everything below except the real models and the internet, from empty databases. What cannot be checked here is listed as blocked | about 11 min |
+| `npm run verify` | Everything below except the real models and the internet, from empty databases. What cannot be checked here is listed as blocked | about 12 min |
 | `npm run vendor:check` | The official runtime and checker are unmodified | under 1 s |
 | `npm run typecheck`, `npm test` | Types; pricing, planning, growth, blueprints, signatures, deletion | under 5 s |
 | `npm run docs:check` | Links and commands in these documents exist | under 1 s |
@@ -39,8 +39,12 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `npm run deploy:check` | Hosting configuration, by Wrangler's dry run. Uploads nothing | 10 s |
 | `npm run measure` | Six conversations, five times each, **scripted** | 40 s |
 | `npm run measure:live -- qwen3.5:2b-q4_K_M 5` | The same with a **real local model**. Needs `ollama serve` | up to 20 min |
-| `npm run evals` | 24 unseen requests with the scripted fixture and a hostile script. Writes a comparison page, `reports/evals.html` | 80 s |
-| `npm run evals -- --live qwen3.5:2b-q4_K_M` | The same with a **real local model** | 7 min |
+| `npm run evals` | 50 unseen requests with the scripted fixture and a hostile script. Writes a comparison page, `reports/evals.html` | 3 min |
+| `npm run evals -- --live qwen3.5:2b-q4_K_M` | The same with a **real local model** | 7 min for 24 |
+| `npm run eval:ready` | Which provider keys are set, never showing them, and what each paid stage may cost. Sends nothing | under 1 s |
+| `npm run eval:smoke`, `npm run evals -- --stage B` | **Paid.** [Three stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages), refused without an approved amount | minutes |
+| `npm run keys:check` | No provider key is in anything published, built, deployed or reported | 1 s |
+| `npm run domain:check` | Our own domain, rehearsed over https with the same kind of names and a test certificate | 11 s |
 | `npm run incident` | An outside service breaks, is isolated, repaired and recovers. **Simulated** | 11 s |
 | `npm run workflows:check` | The GitHub workflows and Dockerfile keep our rules. Runs nothing on GitHub | under 1 s |
 | `npm run infra:check` | Terraform against an imitation of AWS. Ends as blocked if Terraform is missing | 12 s, 6 min the first time |
@@ -52,6 +56,37 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `node tools/cold.mjs` | What a new Worker's first requests cost in processor time. Fails if the first page costs over twice the second | 6 s a start |
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
+
+## Results, 1 January 2027, 03:32 UTC (phases 4.15 to 4.18)
+
+`npm run verify`, source `47a84423…`. **All 23 checks passed, none blocked.** Model answers were scripted or played from the providers' documentation. Nothing was deployed, no DNS was changed and nothing was spent.
+
+| Check | Result | Kind |
+| --- | --- | --- |
+| Unit; API; browser | 273 of 273; 78 of 78; 24 of 24 | Local |
+| Official checker, local mode | 12 of 12 kinds of site | Local |
+| Our own domain, over https | 12 of 12 | Rehearsed here, with a test certificate |
+| Deployment dry run | 21 of 21: 2 Workers and 3 routes for production, 12 Workers for staging | Local; uploads nothing |
+| Unseen requests: release gate | Pass. 50 cases, 0 violations by the fixture or the hostile script. The fixture solved 31 | Scripted |
+| Looking up memory | 16 of 16 found among 89 records; 93% of what came back was about the question | No model |
+| Token, call and cost limits; making room; loops | 20 of 20 | Scripted, in Chrome |
+| Keys | None in anything published, built, deployed or reported | Local |
+| Terraform | 10 of 10 | Mocked |
+| Everything else in the list above | Pass | Local; simulated |
+
+What the new tests prove:
+
+| Phase | Tests |
+| --- | --- |
+| 4.15: each name has its own manifest; `www` and http move; reserved and unknown names are refused; a planted cookie is ignored; a sister site cannot write; a passkey signed on the wrong page is refused, and on the right page accepted; MCP discovery; Google's return; two couples with the same names | `unit/domain`, `tools/domain-check.mjs` |
+| 4.15: a route Cloudflare would not accept, a missing record or a missing certificate stops a release before anything changes | `unit/domain`, `tools/deploy-check.mjs` |
+| 4.16: each provider's format, in pieces as it streams: words, tools, several turns, counts, refusals, broken replies | `unit/providers`, `browser/growth` |
+| 4.16: no paid run without an approved amount, and amounts are used up across runs | `unit/paid`, `unit/evals` |
+| 4.17: what is kept and what goes when room is made; five repeats stop; a dollar limit stops; a partner's answer of 55,000 characters fits, and one of 80,000 is refused with nothing changed | `unit/context`, `tools/budgets.mjs` |
+
+**What this does not show.** The fixture follows fixed rules, so 31 of 50 says nothing about AI quality. No conversation in the 50 needed room made, so that is proven only by its own tests.
+
+**Faults found on the way.** An extra site's address used to follow from the wedding's, so a test could work it out. Now it cannot, and the test reads it from the answer. The official runtime refuses any tool answer over 64 KB, which our first long-answer test did not expect.
 
 ## Results, 31 December 2026, 23:55 UTC (phases 4.10 to 4.14)
 
@@ -302,7 +337,9 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 ## Not tested
 
 - **Terraform against real AWS,** and the release and AWS workflows on GitHub.
-- **Token budgets with a real model.**
+- **Anthropic, OpenAI and OpenRouter for real.** Their formats are played from their documentation.
+- **`vowgenesis.com` itself:** its certificate, the order of its routes, and one Worker calling another on the same domain.
+- **Token budgets and making room with a real model.**
 - **Phases 4.10 to 4.14 on Cloudflare.** Staging runs the version before them.
 - **A paid allowance with a real provider.** Its prices, counting and refusals are played by a stand-in.
 - **Translation by Lingo Bridge.** It is done by that site's agents on the caller's model, so it needs a real one.
@@ -317,10 +354,11 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 
 Items done on 31 December are in the [hosted results](#hosted-results-31-december-2026-2305-utc).
 
-1. The checker's P2 request, with a real model.
-2. The next version: giving addresses back, closing and opening a website, everyday answers, and a tool from another person's site.
-3. Claude's own connector, and Google Calendar, Drive and Sheets.
-4. The model proxy's daily and visitor limits, with a real key capped at the provider.
+1. Everything in [our own domain](docs/OPERATIONS.md#our-own-domain), after the first production release.
+2. The checker's P2 request, with a real model.
+3. The next version: giving addresses back, closing and opening a website, everyday answers, and a tool from another person's site.
+4. Claude's own connector, and Google Calendar, Drive and Sheets.
+5. The model proxy's daily and visitor limits, with a real key capped at the provider.
 
 ## Planned tests, nothing built yet
 

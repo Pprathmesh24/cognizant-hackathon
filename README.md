@@ -68,9 +68,11 @@ More: [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [operations](d
 | Cloudflare's 10 ms of processor time a request | 3 of 158 requests took longer, at most 20 ms; none was stopped |
 | An agentic site owned by someone else | [One full exchange](TESTING.md#two-independent-sites) with a public site, invented data, run by hand |
 | Growing its own network | Works, with [an honest list of what is missing](docs/GENESIS_AUDIT.md) |
-| Larger models | Not tested |
+| Larger models | Not tested. [Three stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages) are ready |
 | Claude, and Google Calendar, Drive and Sheets | Tested only against local stand-ins |
-| Token and call limits for each message | Tested with scripted replies. Not yet with a hosted model |
+| Token, call and cost limits for each message | Tested with scripted replies. Experimental until measured on a hosted model |
+| Anthropic, OpenAI and OpenRouter | Tested with their published formats. No real provider has been called |
+| Our own domain, `vowgenesis.com` | [Prepared](ARCHITECTURE.md#15-where-it-will-be-deployed) and rehearsed on this computer. Not deployed |
 | A couple paying for guests | Tested with a pretend provider and pretend prices |
 | AWS | Terraform files, tested against an imitation. Never applied |
 

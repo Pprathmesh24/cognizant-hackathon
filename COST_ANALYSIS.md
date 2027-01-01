@@ -17,18 +17,18 @@ Target: **$0 actual charges.** Budgets on AWS only notify, and late; they do not
 - One message can use at most 30 model calls and 80,000 tokens, partner sites and retries included. At $0.50 for a million tokens that is $0.04. A guest's message can use at most 12 calls and 40,000 tokens. The site's own model is also held to 1,500 calls and 3 million tokens a day when hosted, about $1.50 at that price, and it is switched off now
 - GitHub's checks run free on a public repository
 - Evaluations cost nothing here. A paid model runs only with a published price, an amount the owner approved, a dollar ceiling, a call ceiling and a key. The most each call could cost is set aside before it is sent, so the total cannot pass the ceiling
-- **Two Claude models are ready to test and not approved.** One pass of the 24 unseen requests is about 48 calls and 160,000 to 200,000 input tokens. With up to 38,000 output tokens that is about $1.50 for Opus 5.6 ($4 in, $20 out for a million) and $0.75 for Sonnet 5.6 ($2 and $10). Replies may now be longer than when this was worked out, so expect more; the run's own dollar ceiling still holds. Estimated from local runs, not measured. Claude has no free tier; the smallest purchase is $5 ([prices](https://platform.claude.com/docs/en/about-claude/pricing), read 31 December)
+- **Paid evaluations are ready and not approved.** All three stages with Sonnet 5.6 are estimated at about $3.65, or $0.18 with Haiku 5.5 and $7.30 with Opus 5.6 ([how, and the stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages)). Estimates only. Claude has no free tier; the smallest purchase is $5 ([prices](https://platform.claude.com/docs/en/about-claude/pricing), read 1 January 2027)
 - Cloudflare's page now gives 1,000 database statements a request on Free, not the 50 we planned for (read 31 December). Our checks keep the stricter 50
 
 ## Forecast, if the owner approves it
 
 | Item | Expected | Ceiling |
 | --- | --- | --- |
-| Domain, one year | ~$11 (price not checked) | $15 |
+| Domain, one year | Bought by the owner on 1 January. The price was not told to us | paid |
 | Cloudflare Workers, D1, static files | $0 | $5 (one paid month, only if limits bite) |
 | Model use in development | ~$3 | $5 |
 | Default model during judging | ~$2 | $5, hard cap |
-| **Total** | **~$16** | **$30** |
+| **Total, without the domain** | **~$5** | **$15** |
 
 ## Measured model use
 
@@ -108,7 +108,7 @@ Off. It needs an approved amount and a key first ([settings](docs/OPERATIONS.md#
 - **Processor time.** The free plan allows 10 ms a request. After the faster version was deployed on 31 December, 3 of 158 requests took longer, at most 20 ms, and Cloudflare stopped none. Before it was 9 of 151 and 27 ms. We accept this: it has not affected reliability. If it ever does, the paid plan is $5 a month.
 - On this computer: about 9 ms for the couple's page and 6 for a guest's, within the profiler's own variation. Most of that is the local database connector.
 - Storage: weddings are small and demos are deleted after 21 days. The free limit is 500 MB.
-- Scheduled triggers: 4 of 5, one of them for staging. Workers: 42 of 100 with staging and production together, without a domain.
+- Scheduled triggers: 4 of 5, one of them for staging. Workers: 14 of 100 with staging and production together, now that production uses one domain. Routes: 3 of 1,000.
 - Watching businesses makes **no model calls**, whether or not anything changed.
 
 **Likely monthly cost if hosted as designed: $0** with visitors' own keys or no default model, about $0.01 per full journey with a capped default model, and $5 more only if a limit above bites.
@@ -117,4 +117,4 @@ Sources: Cloudflare [Workers pricing](https://developers.cloudflare.com/workers/
 
 ## Needs your approval first
 
-Domain purchase, model credit, switching on the couple's allowance, any paid plan, any public deployment.
+Any [paid evaluation](docs/OPERATIONS.md#paid-evaluations-in-three-stages), model credit, switching on the couple's allowance, any paid plan, any public deployment.

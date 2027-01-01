@@ -7,7 +7,7 @@
 | 1 | Generated sites are validated data rendered by tested components | Safe, instant, passes the checker every time | AI-written code: unsafe and unreliable. A deployment per site: slow, needs deploy credentials at runtime |
 | 2 | Guest logistics is the main demonstration; the marketplace is a short opening. **Revised:** the wedding site itself must feel premium and grow with the couple | Emerging guest needs are where agents earn their place | A full marketplace: strong incumbents, and it would consume the schedule |
 | 3 | Cloudflare Worker and D1, subject to performance checks | Wildcard hostnames, free tier, control over headers, one deployment | Supabase: a second system. Vercel: not evaluated in depth |
-| 4 | Buy one domain. **Not yet approved: ask first** | Each generated site gets its own origin, so consent and storage isolation are real | Free fallback: `workers.dev` names with generated sites on paths, where siblings share an origin |
+| 4 | One domain. **Bought by the owner: `vowgenesis.com`, 1 January 2027.** See 72 | Each generated site gets its own origin, so consent and storage isolation are real | Free fallback: `workers.dev` names with generated sites on paths, where siblings share an origin |
 | 5 | Use the reference runtime unmodified, with our own UI on its `Engine` | Lowest Stage 1 risk | Own runtime: weeks of work. Editing the copy: hard to update |
 | 6 | **Revised:** exactly five partner sites, and at least one built without Genesis (see 12) | Independence has to be real, not claimed | Six Genesis-built partners |
 | 7 | Capped default model plus visitor keys | Keys do not cross origins, so key-only use would interrupt the demo at every new site | Key only. Passing keys between our sites: forbidden |
@@ -36,7 +36,7 @@
 | 30 | Outside MCP servers are called from our server, through one guarded gateway | Most have no browser access, and their credentials must not reach a page. Agentic sites still load in the browser (8) | Calling them from the page |
 | 31 | An outside tool's description and hints are untrusted. Its schema is checked against a small subset, hashed and pinned; a change needs approval again | A remote server can change under us | Trusting `readOnlyHint` |
 | 32 | Vendor changes arrive as signed events from sites we control, and from bounded scheduled checks elsewhere. Rules work out the effect; no model runs | Must work with no browser open, and cost nothing when nothing changed | An agent that watches |
-| 33 | Without a domain, each site gets its own Worker name on `workers.dev`, all running the same code against one database. New weddings take a free name from a pool of 24. Replaces the paths fallback in 4 | Every site keeps its own origin at no cost. Free plan: 100 Workers | Generated sites on paths, where siblings share storage and consent |
+| 33 | **For staging only, since 72.** Without a domain, each site gets its own Worker name on `workers.dev`, all running the same code against one database. New weddings take a free name from a pool of 24. Replaces the paths fallback in 4 | Every site keeps its own origin at no cost. Free plan: 100 Workers | Generated sites on paths, where siblings share storage and consent |
 | 34 | Google is reached by its REST services, only from a kept wedding, by a signed-in partner's own click. Calendar belongs to a person, Drive and Sheets to the wedding. No agent has a Google tool | Google's MCP servers cannot create an event once, update only if unchanged, or make a spreadsheet ([notes](docs/GOOGLE_NOTES.md)) | Google's MCP servers. **Review before 1 February 2027**, when a Google policy on AI agents starts |
 | 35 | Outside MCP services that need no sign-in come first. A connected service is re-read before any write and every few minutes; if its tools changed, its helper is removed until the couple approves again | Proves the generic path safely | Holding outside credentials now |
 | 36 | A helper can be removed at any time. Bookings, quotes and allocations it made stay | Undoing the helper must not undo real arrangements | Deleting its work too |
@@ -64,7 +64,7 @@
 | 58 | The evaluation container runs without Docker's system-call filter, but with no network, root or capabilities | The official checker refuses to run Chrome without its own sandbox, and the filter blocks that sandbox | Turning Chrome's sandbox off, or changing the checker |
 | 59 | Money, dates and London time are formatted by our own small functions, checked against the built-in ones | The built-in ones load language data on first use. That took 12 to 40 ms in each new Worker, against a limit of 10 | Paying $5 a month. Keeping Workers warm, which cannot be promised |
 | 60 | The guest list crosses from the database as one compact value. Vow's and the businesses' own sites are built once per Worker. Wedding data is still read fresh on every request | Less to unpack, with nothing private or stale kept between requests | Caching weddings |
-| 61 | A paid evaluation needs the owner's figure in [hosted.json](evals/hosted.json) as well as the command's own ceilings. It is 0 now | A key and a typed command should not be enough to spend | Trusting the command line |
+| 61 | A paid evaluation needs the owner's figure in [hosted.json](evals/hosted.json) as well as the command's own ceilings. It is 0 now | A key and a typed command should not be enough to spend. Since 1 January an amount is used up across runs | Trusting the command line |
 | 62 | An ended demo gives its address back within minutes, at most four at a time. A kept wedding is never cleaned up. Demos still last 21 days | Staging has 6 addresses. Without this it would be full after six demos | Shorter demos, which the owner has not agreed. Taking addresses from kept weddings |
 | 63 | One timer does the watching, the giving back and the daily clean-up | Five timers are free for the whole account | A timer for each |
 | 64 | Closing a website for a while is separate from deleting it. It stops visitors, files, MCP and other sites, and keeps the data | Couples want privacy without losing work | Deletion only |
@@ -75,14 +75,27 @@
 | 69 | Everyday questions are answered by rules when every word is understood. No cache of AI answers | The commonest questions then cost nothing and are never stale. A cache would hold what is left, which is mostly personal or live | A cache, a vector store or Redis without a measured need |
 | 70 | The owner's proposed ceilings are used, with two differences. A guest's question may read 6,000 tokens, not 3,000. The 1,000-token simple question is answered with no model | The assistant's own instructions already take about 2,700 tokens for each call | A shorter instruction only for guests, which would be a second network to test |
 | 71 | A visitor's page has a smaller budget than the couple's: 12 calls and 40,000 tokens a message | A guest asks short questions, and someone else may be paying | One budget for everyone |
+| 72 | Production runs on `vowgenesis.com`: the platform on the bare domain, every other site one level below. Two routes to one Worker, one to Juniper. No pool. **Decided, not deployed** | Each site keeps its own origin, with no limit on their number, at no cost | A pool of Worker names. A second level of names, which the free certificate does not cover |
+| 73 | Staging stays on `workers.dev` | `stg-*.domain` is not a route Cloudflare allows, and a second copy on the same domain could take requests from the first | Staging below the same domain |
+| 74 | A wedding's address is two names and seven random characters. Reserved names are never given out | Common couples do not collide, and an address cannot be guessed from names | Names alone, or a number at the end |
+| 75 | Juniper is reached through a route, not a custom domain | Where both match, Cloudflare lets the wildcard route win over a custom domain | A custom domain for Juniper |
+| 76 | On the domain, cookies are locked to one host. Staging keeps its old names | Sites below one domain can otherwise plant cookies for each other. Renaming them on staging would sign people out | Trusting `SameSite`, which treats sister sites as one |
+| 77 | We translate to Anthropic's and OpenAI's own interfaces ourselves, in one file without their libraries | The same code must run in a browser, a Worker and a script, behind the unmodified official client, which speaks one format | Three libraries in every visitor's page. Anthropic's compatible address, which it does not offer for production |
+| 78 | The owner's keys in `.env.local` are read only by the evaluation tools, never put in the environment, and looked for in everything we build or publish | A key in the environment is inherited by every program started | Loading the file everywhere |
+| 79 | Room is made in a long conversation by fixed rules, and only when it is needed | No cost, the same result each time, and no summary that can invent a fact. Leaving fitting calls alone keeps repeated text cheap | A model that writes summaries. Always sending less |
+| 80 | The idea of shorter demos is withdrawn. They last 21 days | The owner's decision. With a domain there is no fixed number of addresses | Three-day demos |
+
+## Experimental, not decided
+
+Settings we can change after measuring: every [token, call and cost limit](ARCHITECTURE.md#budgets-and-context), the order and sizes used when making room, and the five repeats that count as a loop.
 
 ## Pending with the owner
 
 Nothing here blocks local work.
 
-1. **The next deployment.** Staging runs commit `eeb44f4`. Everything since waits for a yes to its own plan. Until then staging never gives addresses back. Production is a separate, later decision.
-2. **Room for judges.** Demos last 21 days, so none made on staging ends before 21 January, after the deadline. Only six can exist at once until someone deletes one. Judging needs shorter demos (3 days, say), a larger pool (24 is planned for production), or a domain.
-3. **Spending.** None is approved. Model credit (about $3–5) and a domain (about $11) are the only likely needs. The couple's allowance also needs an amount and a key before it can be real.
+1. **Production on `vowgenesis.com`.** Ready, with [its steps](docs/OPERATIONS.md#our-own-domain). It needs two DNS records and two more Wrangler permissions from the owner, then a yes to the plan.
+2. **Updating staging.** It runs commit `eeb44f4`, so it gives no addresses back and can fill up after six demos. With production live this matters less.
+3. **Spending on models.** None is approved. [Three stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages), each with its own estimate. The couple's allowance also needs an amount and a key before it can be real.
 4. **Final name.** Vow is a working name. [An AI wedding planner on the App Store](https://apps.apple.com/us/app/-/id6760184714) already uses it.
 5. **Google credentials**, to try the live Calendar, Drive and Sheets adapters.
 6. **AWS.** An account, then a yes to the billing bootstrap, then a separate yes to the workload.

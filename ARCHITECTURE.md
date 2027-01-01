@@ -2,7 +2,7 @@
 
 **Part A is what runs now**, locally, against local stand-ins where an outside service is needed. **Part B is what is not built or not proven yet.** When something in Part B works, move it to Part A. Reasons are in [DECISIONS.md](DECISIONS.md), evidence in [TESTING.md](TESTING.md).
 
-# Part A: what runs now (31 December 2026)
+# Part A: what the code does now (1 January 2027)
 
 ## 1. The idea in one paragraph
 
@@ -191,7 +191,34 @@ Every wedding row carries a tenant, and the data layer adds the tenant to each q
 | Site's default | Our proxy: one fixed model, capped output and daily limits. **Locally this is a scripted fixture, labelled on screen** |
 | None | Replies, planning, approval, sharing and rule-built drafts still work. Partner quotes need an assistant |
 
-**Budgets.** Every message has one budget. Its helpers, retries and partner sites' agents all draw on it, because partner agents run in the same browser on the same model. [budget.ts](packages/genesis/src/budget.ts) counts; no model is asked.
+### Providers
+
+[providers.ts](packages/genesis/src/providers.ts) translates one call and its reply. Agents and the official runtime keep speaking the chat-completions format, so neither changed.
+
+| Provider | Spoken to through | Why |
+| --- | --- | --- |
+| Anthropic | Messages | Its compatible address is not meant for production and cannot reuse text it has read before |
+| OpenAI | Responses, with storing turned off | Its newest models take tools only there |
+| OpenRouter | Chat completions | Its own format. We tell it never to move to another supplier, and not to pay above the published price |
+| Any other address | Chat completions, untouched | Typed by hand, as before |
+
+| | Visitor's key, in the browser | Couple's allowance, on our server | Our evaluations |
+| --- | --- | --- | --- |
+| Words as they are written, tools, several turns | Yes | Yes | Yes, in stage A |
+| Drafts of agents, as the input of one tool | Yes | Yes | Yes |
+| Answers held to a schema by the provider | Not used | Not used | Stage A only |
+| Cheaper repeated text | Yes | Yes, and priced | Yes, and priced |
+| Where the key is | That browser | A server secret, not set | `.env.local`, read only by the evaluation tools |
+
+- **Tested with the providers' published formats and the unmodified runtime. No real provider has been called.** A browser check without a key showed that all three accept calls from web pages.
+- Anthropic and OpenAI advise keeping keys out of browsers. The settings say so and suggest a low spending limit.
+- A key that looks like another provider's is refused before it is saved or sent.
+- A reply that breaks off is never used, and no second provider is tried.
+- Juniper's own page shares no code with us, so there Anthropic is reached through its compatible address.
+
+### Budgets and context
+
+Every message has one budget. Its helpers, retries and partner sites' agents all draw on it, because partner agents run in the same browser on the same model. [budget.ts](packages/genesis/src/budget.ts) counts; no model is asked.
 
 | Kind of call | Reading | Reply | Calls |
 | --- | --- | --- | --- |
@@ -201,13 +228,31 @@ Every wedding row carries a tenant, and the data layer adds the tenant to each q
 | Drafting an agent or site | 16,000 | 6,000 | 6 |
 | **Whole message** | | **80,000 in all** | **30** |
 | A guest's or stranger's message | as above | 500 | **12, and 40,000 in all** |
+| A visitor's own key, when the price is known | | **$0.50 in all** | |
 
-- **These numbers are ceilings and provisional.** Only what is used is paid for. They come from the owner's proposals, scripted runs and one small local model. Hosted models must be measured first. `MODEL_BUDGETS` changes them; a wrong setting is refused, not ignored. All proposed ceilings, and which are in use, are in [tasks.ts](packages/vow/src/tasks.ts).
+- **Experimental.** Only what is used is paid for. The numbers come from the owner's proposals, scripted runs and one small local model. Hosted models must be measured first. `MODEL_BUDGETS` changes them; a wrong setting is refused. All proposed ceilings, and which are in use, are in [tasks.ts](packages/vow/src/tasks.ts).
 - Room is set aside before each call, so calls made together cannot pass a limit together. The provider's own counts replace our estimates when it reports them.
+- **The same agent asking the same tool the same thing five times is stopped.**
 - A tool call that was cut short or is not one JSON object never runs. It is asked for once more, then the message stops with our own words.
-- **A draft is only ever the arguments of one named tool, as JSON.** Markdown, explanations and prose are never read as a draft. The server then checks the schema and rules, and the couple approves.
+- **A draft is only ever the arguments of one named tool, as JSON.** The server then checks the schema and rules, and the couple approves.
 - Running out cannot skip an approval: approvals are checked on the server, and each write happens whole or not at all.
 - The page enforces the message budget, so someone who changes the page spends only their own key. For the site's own model the servers also limit each reply, each visitor's calls, and calls and tokens per day.
+
+**When a call is too long to read,** [context.ts](packages/genesis/src/context.ts) makes room by fixed rules. While it fits, nothing changes.
+
+```mermaid
+flowchart LR
+  L{Fits?} -- yes --> S[Send as it is]
+  L -- no --> A[Drop repeated answers] --> B[Shorten long lists and texts,<br/>oldest first] --> C[Let the oldest turns go,<br/>and say so] --> D[Offer fewer tools, only if<br/>tools fill the room]
+  D --> F{Fits now?}
+  F -- yes --> S
+  F -- no --> X[Stop, and say so]
+```
+
+- **Kept:** the instructions, the person's own words, whether something was refused and why, and prices, times, codes and permissions outside long lists. A shortened list says how long it really was and that it must not be counted.
+- **Facts do not live in the conversation.** They are in the records, and the assistant looks them up when needed: a few matching ones, current before replaced, with a note when more exist. No model writes summaries, so none can invent a fact.
+- Nothing is searched on the web, so there are no search results to fit in.
+
 ### Questions that need no model
 
 [answers.ts](packages/vow/src/answers.ts) answers only when it understands **every word** of a question. "When is dinner?" is answered; "Can we move dinner?" goes to the assistant. The page sends the server which facts it wants, never the question, and the server reads them fresh. So a changed time is right at once, with no cache to clear. The visitor can press "Ask the assistant instead".
@@ -332,7 +377,8 @@ flowchart LR
 - A small local model finished 28 of 30 tuned conversations, and solved 16 of 24 unseen ones without doing anything it must not. Rooms and travel takes about a minute of the 90 seconds allowed ([results](TESTING.md#a-real-local-model)).
 - "Kitchen staff" at Juniper & Rye and the house office are one-click demonstrations. A real business needs real sign-in.
 - Outside MCP services that need sign-in are refused for now.
-- The token budgets are not yet measured on a hosted model.
+- The token budgets, context rules and provider translations are not yet measured on a hosted model.
+- Memory is looked up by shared words. A question in other words than the record can miss it.
 - The circuit breaker covers outside MCP services. Agentic partner sites are called from the browser, where the runtime's own time limits apply.
 - Generated sites cannot create sites of their own. That is deliberate.
 - Pictures are original illustrations, not photography.
@@ -341,24 +387,49 @@ flowchart LR
 
 ## 15. Where it will be deployed
 
-| Unit | Contains | Addresses |
-| --- | --- | --- |
-| Worker `vow` + D1 `vow` | Vow, weddings, generated sites, four partner sites, MCP, scheduled checks | One Worker behind a wildcard if there is a domain. Otherwise the same code under one Worker name per site, with a pool of 24 for new weddings |
-| Worker `juniper-and-rye` + its own D1 | The caterer | Its own address |
+**Prepared and rehearsed here. Nothing below is live, and no DNS has been changed.**
 
-Both pass a deployment dry run on the free plan's limits (`npm run deploy:check`). A staging copy of each is live since 31 December; production is not deployed. See [DECISIONS.md](DECISIONS.md#pending-with-the-owner).
+```mermaid
+flowchart TB
+  B[Browser] --> D{vowgenesis.com}
+  D -->|"vowgenesis.com/*"| V[Worker vow]
+  D -->|"*.vowgenesis.com/*"| V
+  D -->|"juniper.vowgenesis.com/*"| J[Worker juniper-and-rye]
+  V --> DV[(D1 vow)]
+  J --> DJ[(D1 juniper)]
+```
 
-### From ready-made addresses to any address
+| Address | What it is |
+| --- | --- |
+| `vowgenesis.com` | The platform, accounts and passkeys |
+| `ida-lou-k3m9x2p.vowgenesis.com` | A wedding. Two names and seven random characters, so there is no fixed number of them |
+| `lantern-rooms`, `meridian-coaches`, `fennimore-house`, `fox-and-fern` | Four partner sites |
+| `juniper.vowgenesis.com` | The caterer: its own Worker, database and code |
+| `www`, `vow` and plain http | Moved to the one right address. A write there is refused |
+| Reserved names such as `admin` or `mail`, and unknown ones | Not found |
 
-Without a domain, each address is a Worker of its own, so there is a fixed number of them: 6 on staging, 24 planned for production. With a domain, one Worker answers for every name. The code already does both; `SITE_POOL` chooses.
+- **Routes.** Cloudflare allows `*` only at the start of a name. The earlier idea of `stg-*` was not possible. The plan refuses such a route before anything is sent.
+- **Certificate.** The free one covers the domain and one level below it, so every address is one level deep.
+- **Staging** keeps its `workers.dev` addresses, Workers and databases. Neither copy can break the other.
 
-1. Buy the domain and add it to Cloudflare. Check that the free certificate covers `*.domain`.
-2. `node tools/deploy-check.mjs --domain NAME` writes the configuration: one Worker, one wildcard route, `SITE_POOL` empty.
-3. Deploy it beside the old Workers, on the same database. New weddings take names such as `asha-and-tom`.
-4. **An address is an origin.** Moving a kept wedding ends its cookies, passkeys and outside grants, because browsers and programs tie them to the address. So existing weddings stay where they are, or their owners choose to move and sign in again.
-5. Remove the old Workers when no wedding uses them.
+### What changes when all sites share one domain
 
-Nothing in the data changes: an address is one row that points to a wedding.
+On `workers.dev` a browser treats our sites as strangers. Below one domain it treats them as family, so some protection must come from us.
+
+| Risk | What stops it |
+| --- | --- |
+| One site plants a cookie for all the others | `__Host-` cookies. A browser refuses them from anywhere but that exact host |
+| One site makes a visitor's browser write to another | Every write checks its exact origin. "Same family" is never enough |
+| A passkey for the domain is used on a wedding's page | The signature names the page. Only the platform's own is accepted |
+| A new wedding gets a name that misleads | Reserved names are never given out or answered |
+| Google's answer goes to the wrong site | One fixed return address, which passes it only to a wedding that exists |
+| One partner is trusted because of its address | Partners are trusted by signed key and consent, as before, and never by name |
+
+Not yet shown, because only Cloudflare can: the real certificate, the order of routes, and one of our Workers calling another on the same domain. [The grader](docs/OPERATIONS.md#our-own-domain) checks all three. Listing the domain as one with independent sites below it (the Public Suffix List) is a possible later step. It cannot be undone quickly.
+
+### Moving from staging
+
+**An address is an origin.** Moving a wedding ends its cookies, passkeys and outside grants, because browsers and programs tie them to the address. Production therefore starts empty, and weddings on staging stay there.
 
 ## 16. Hybrid operations (approved as an architecture on 31 December; the application has a staging copy; nothing in AWS is live)
 
@@ -381,6 +452,7 @@ No arrow leads from AWS back to a wedding. Remove AWS and everything else still 
 
 ## 17. Still to prove or build
 
+- On our own domain: [what only Cloudflare can show](#what-changes-when-all-sites-share-one-domain).
 - Over public HTTPS: Claude's connector, the live Google adapters, and processor time after the changes of 31 December.
 - Phase 5: photo hero, invitation cards, gallery, the private dashboard's design, mobile and accessibility passes.
 

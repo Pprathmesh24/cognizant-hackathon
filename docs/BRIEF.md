@@ -1,6 +1,6 @@
 # Owner's build brief, 30 and 31 December 2026
 
-**This is the authoritative brief**, condensed from the owner's messages of 30 December 2026, with [phases 4.5–4.9](#phases-45-to-49-hybrid-operations-added-31-december-2026) and [4.10–4.14](#phases-410-to-414-added-31-december-2026-late) added on 31 December. It replaces earlier scope where they differ. Official competition rules are separate, in [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md); everything here is a product choice. Status is in [ROADMAP.md](../ROADMAP.md) and [PROJECT_STATE.md](../PROJECT_STATE.md).
+**This is the authoritative brief**, condensed from the owner's messages of 30 December 2026, with [phases 4.5–4.9](#phases-45-to-49-hybrid-operations-added-31-december-2026) and [4.10–4.14](#phases-410-to-414-added-31-december-2026-late) added on 31 December, and [4.15–4.18](#phases-415-to-418-added-1-january-2027) on 1 January 2027. It replaces earlier scope where they differ. Official competition rules are separate, in [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md); everything here is a product choice. Status is in [ROADMAP.md](../ROADMAP.md) and [PROJECT_STATE.md](../PROJECT_STATE.md).
 
 ## Standing limits
 
@@ -148,6 +148,19 @@ Continue from commit `eeb44f4`. No restart, no redesign. **Do not deploy it agai
 - [ ] **Later:** [describing a website in words](../ARCHITECTURE.md#18-planned-describing-a-website-in-words). Write it down; do not build it yet
 
 Results are in [ROADMAP.md](../ROADMAP.md) and the [audit](GENESIS_AUDIT.md).
+
+## Phases 4.15 to 4.18 (added 1 January 2027)
+
+Continue from commit `13eff01`. **Not allowed:** local models, paid calls, changing live DNS, deploying, AWS, or a visual redesign. Push verified milestones in the usual way.
+
+- [ ] **4.15 Our own domain.** The owner bought `vowgenesis.com` at Cloudflare. The bare domain is the platform. Each wedding, partner site and extra site gets its own name one level below it, with its own manifest and network. One shared Worker, and Juniper apart. No fixed number of addresses. Unique names, collisions, reserved names, tenant isolation, secure cookies and origin checks. Valid wildcard routes. Plan, rollback, CI, sign-in returns, MCP, passkeys and partner trust reviewed. Staging stays as it is, as the other copy. **Prepare the exact plan; change nothing live until it is approved**
+- [ ] **Demos keep lasting 21 days.** The idea of shortening them is withdrawn
+- [ ] **4.16 Anthropic, OpenAI and OpenRouter.** Their own interfaces where needed: streaming, tools, structured answers, several turns, counting and errors. Provider and model can be chosen, in the website's settings too, and typed by hand. No other paid provider is ever tried by itself. Say which features work with a visitor's key in the browser and which are only for our own tests
+- [ ] **Keys in `.env.local`** are for evaluations only. Never print, commit, bundle or expose one, and never use one for a visitor. CI stays scripted and free
+- [ ] **4.17 Context.** The token ceilings stay experimental. Make room by rule, never losing facts, refusals or permissions. Limit a whole message's tokens, calls and cost, and stop loops
+- [ ] **Harder evaluation cases:** indecision, contradictions, partners who disagree, long conversations and histories, several cultures, unreal budgets, very detailed requests, new services, long partner answers, stale facts, malicious or unauthorised requests, providers and partners that fail, budgets that run out, loops, correcting and forgetting. Measure success, look-up, memory, tools, unsupported claims, violations, tokens, overflow, cost for each success, and P95 time
+- [ ] **Real runs in three stages:** A connection, B a small set, C everything. Estimate each from published prices. **Every one needs an approved amount first**
+- [ ] **4.18 Documents** say what is decided, built, tested here, live, experimental and waiting
 
 ## Publication (added 31 December 2026)
 

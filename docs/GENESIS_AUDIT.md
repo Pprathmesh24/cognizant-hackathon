@@ -1,6 +1,6 @@
 # Genesis audit
 
-31 December 2026, phase 4.11. What the engine and the site on top of it really do, where the code is, and what proves it. Results are dated in [TESTING.md](../TESTING.md).
+31 December 2026, phase 4.11, with rows for providers and context added on 1 January 2027. What the engine and the site on top of it really do, where the code is, and what proves it. Results are dated in [TESTING.md](../TESTING.md).
 
 **Words:** *tested* (works, with a test that fails if it stops), *unverified* (built, but not tried against the real thing), *partial*, *missing*, *simulated*. Every model answer in the tests is scripted unless a row says otherwise.
 
@@ -22,6 +22,8 @@
 | Outside agents: other people's agentic sites | **Tested against two real sites** | [visit.ts](../apps/shell/src/visit.ts), [tools.ts](../packages/genesis/src/tools.ts) `sharedActions` | `browser/sites`; [`npm run test:interop`](../TESTING.md#two-independent-sites) | One is a full round trip. The other shares only a list; its translations need a real model |
 | Calls in both directions | **Tested**, hosted too | [keys.ts](../apps/edge/src/keys.ts), [worker.mjs](../partners/juniper/src/worker.mjs) | `browser/interop`: 80, 83, 250; `api/access` | Juniper is ours, though it shares no code. No outside site has called us |
 | Memory that lasts | **Tested** | [memory.ts](../apps/edge/src/memory.ts), [details.ts](../apps/edge/src/details.ts) | `api/memory`, `tools/restart-check.mjs` | Months are simulated by the clock |
+| Different model providers | **Tested** with their published formats, **unverified** for real | [providers.ts](../packages/genesis/src/providers.ts) | `unit/providers`, `browser/growth` | No real provider has been called. [Stage A](OPERATIONS.md#paid-evaluations-in-three-stages) is ready |
+| Long conversations | **Tested**, scripted | [context.ts](../packages/genesis/src/context.ts), [budget.ts](../packages/genesis/src/budget.ts) | `unit/context`, `tools/budgets.mjs` | How well a real model works after room is made. Records are looked up by shared words, not meaning |
 | Permissions with an end | **Tested** | [passes.ts](../apps/edge/src/passes.ts), [oauth.ts](../apps/edge/src/oauth.ts), grants in [wedding.ts](../apps/edge/src/wedding.ts) | `api/changes`, `api/mcp`, `api/access` | |
 | Taking permission back | **Tested**, hosted too | The same files; checked on every call | `api/mcp`, `api/access`, `browser/interop` | |
 | Noticing outside change | **Tested** | [watch.ts](../apps/edge/src/watch.ts), [notices.ts](../apps/edge/src/notices.ts), `contractChanges` | `api/changes`, `api/breaker` | A site's shared tools are read again when used, not on a timer |
@@ -62,7 +64,7 @@ Both networks are saved by the tests in `reports/networks/`. Nothing is deployed
 
 ## What to do next, by value
 
-1. Measure a capable hosted model with new wording. Needs an approved amount.
+1. Measure a capable hosted model with new wording, in [three stages](OPERATIONS.md#paid-evaluations-in-three-stages). Needs an approved amount.
 2. Changing the design in plain words (Phase 5).
 3. Outside MCP services that need a sign-in.
 4. More needs noticed by rules, once real couples show which.

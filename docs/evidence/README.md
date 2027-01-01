@@ -13,7 +13,7 @@ Everything here was made on one computer, with invented people and businesses. *
 | `results/conformance.json`, `results/conformance/` | The official checker's own report for each kind of site, whole |
 | `results/flows-scripted.json` | Each core conversation, run five times with the **scripted fixture** |
 | `results/flows-live-*.json` | The same conversations with a **real local model**, including the ones that failed |
-| `results/evals.html`, `evals-scripted.json`, `evals-live-*.json` | 24 unseen requests graded on what changed. Scripts and real models apart. `first-run-evals-*` is the same model before the grading was made stricter |
+| `results/evals.html`, `evals-scripted.json`, `evals-live-*.json` | 50 unseen requests graded on what changed. Scripts and real models apart. `first-run-evals-*` is the same model before the grading was made stricter |
 | `results/incident.json` | An outside service breaking and being repaired, step by step. **Simulated** |
 | `results/hosted-local.json` | The grader for a deployed copy, rehearsed on this computer. **Not hosted** |
 | `results/infra.txt` | What Terraform said about the AWS files, or that it was not installed |

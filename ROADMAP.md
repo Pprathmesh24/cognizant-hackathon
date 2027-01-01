@@ -79,7 +79,7 @@ Work through these in order, one small working slice each. How each part works i
 | ☑ | 4.7 Releases | Workflows pass a static check: pinned, no secrets on pull requests, manual gates. Rollback and teardown are tested |
 | ☑ | 4.7 Docker image and Actions run | The image builds and passes; one Actions run is seen ([passing run](https://github.com/Pprathmesh24/vow-cognizant-hackathon/actions/runs/53018291742)) |
 | ☑ | 4.8 Evaluations | Unseen cases are graded on resulting state; a permission violation fails the release; the dashboard keeps scripted and live apart |
-| ⏸ | 4.8 Two capable hosted models. Claude Opus 5.6 and Sonnet 5.6 are set up, with spending at 0 | Needs an approved amount and a key |
+| ⏸ | 4.8 Two capable hosted models | Now [stages A to C](#phases-415-to-418-domain-providers-context--locally-1-january-2027) |
 | ☑ | 4.8 follow-up: token and call budgets. Limits are provisional until a hosted model is measured | Per-task and whole-workflow limits, set from benchmarks, count retries and partner hops. Drafts are schema-valid JSON only. Running out, or invalid or truncated JSON, writes nothing and weakens no approval ([brief](docs/BRIEF.md#48-follow-up-token-and-call-budgets-added-31-december)) |
 | ☑ | 4.7 Repository | The reviewed project is on GitHub with its history kept, nothing private in it, and checks on pull requests and `main` |
 | ☑ | 4.9 Incidents | An injected incompatibility is found, tied to its schema change, isolated alone, repaired after approval, and recovered; losing telemetry delays nothing |
@@ -103,6 +103,21 @@ Not deployed. What each row really proves is in the [audit](docs/GENESIS_AUDIT.m
 | ☑ | 4.14 Everyday answers with no model | 0 calls for the commonest guest question, always from current details; anything not fully understood goes to the assistant |
 | ☑ | 4.14 A cache of AI answers. **Decided against for now** | [Decision 69](DECISIONS.md) |
 | ⏸ | All of it on staging | Needs a yes to a new plan |
+
+## Phases 4.15 to 4.18: domain, providers, context ☑ locally (1 January 2027)
+
+Not deployed, and no real provider has been called.
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | 4.15 Our own domain, prepared | The plan names two Workers, three valid routes and the two records the owner adds. A rehearsal over https with the real kind of names passes: own manifests, cookies locked to a host, sister sites refused, passkeys, MCP, Google's return |
+| ⏸ | 4.15 Live on `vowgenesis.com` | Needs the owner's two DNS records, two permissions, and a yes to the plan |
+| ☑ | 4.16 Anthropic, OpenAI and OpenRouter | Each one's published format works through the unmodified runtime, with streaming, tools, turns, counting and errors. A cut reply is never used |
+| ☑ | 4.16 Choosing a provider and model | The settings offer both, and any address by hand. A key for another provider is refused before it is sent |
+| ☑ | 4.16 Keys stay put | No key in anything published, built, deployed or reported. Paid commands refuse without an approved amount |
+| ☑ | 4.17 Making room, and stopping loops | Refusals, reasons, prices and permissions survive; the newest turn is kept; a loop, a cost limit and a long partner answer are tested |
+| ☑ | 4.17 Harder cases and measures | 50 cases, 18 kinds added. No violation by the fixture or the hostile script. Memory look-up is measured by itself |
+| ⏸ | 4.17 Stages A, B and C with a real model | Each needs an approved amount ([estimates](docs/OPERATIONS.md#paid-evaluations-in-three-stages)) |
 
 ## Phase 5: later
 

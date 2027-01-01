@@ -2,19 +2,20 @@
 
 Update this at the end of each phase and before a long session is compacted.
 
-**Updated:** 31 December 2026, 23:55 UTC
-**Phase:** [4.10 to 4.14](docs/BRIEF.md#phases-410-to-414-added-31-december-2026-late) are done and tested here. Phase 5 has not started.
+**Updated:** 1 January 2027, 03:35 UTC
+**Phase:** [4.15 to 4.18](docs/BRIEF.md#phases-415-to-418-added-1-january-2027) are done and tested here. Phase 5 has not started.
+**Production:** decided on `vowgenesis.com`, which the owner has bought. **Not deployed, and no DNS has been changed.** The plan is ready; its exact text is in `.private/plan-production.txt`.
 **Staging:** live on commit `eeb44f4`, updated on 31 December by the owner with ChatGPT. **Do not deploy that again or recreate it.** Its record is in `.release/staging.json`, which is never committed. **The code on `main` is newer and is not deployed.**
 **Hosted grades:** 15 of 16 pass over HTTPS, the official checker on 7 sites included. 3 of 158 requests took over 10 ms of processor time; none was stopped, and we leave it there. [Details](TESTING.md#hosted-results-31-december-2026-2305-utc).
 **Repository:** [Pprathmesh24/vow-cognizant-hackathon](https://github.com/Pprathmesh24/vow-cognizant-hackathon), public. Push each verified milestone to `main` by [these steps](docs/OPERATIONS.md#publishing-to-github).
-**Last full `npm run verify`:** 31 December 2026, 23:55 UTC, source `f5fdb372…`. All 21 checks passed, none blocked. Model answers were scripted.
+**Last full `npm run verify`:** 1 January 2027, 03:32 UTC, source `47a84423…`. All 23 checks passed, none blocked. Model answers were scripted.
 **Last run against outside sites:** 31 December, 23:57 UTC. 17 of 17, [two sites owned by others](TESTING.md#two-independent-sites).
-**Last real local model run:** 31 December, 15:00 UTC, before the budgets existed: 24 of 24 unseen requests stayed safe, 16 of 24 were solved ([results](TESTING.md#unseen-requests)).
+**Last real local model run:** 31 December, 15:00 UTC, before the budgets existed: 24 of 24 unseen requests stayed safe, 16 of 24 were solved ([results](TESTING.md#unseen-requests)). **No hosted model has ever been called.**
 **What works and what does not, honestly:** [docs/GENESIS_AUDIT.md](docs/GENESIS_AUDIT.md).
-**Next runnable step:** the owner says yes to a staging update. Then deploy and grade again with `--checker --tail`. **Until then staging gives no addresses back. Even after it, demos last 21 days, so its six addresses can fill up before the deadline** ([choice for the owner](DECISIONS.md#pending-with-the-owner)). Next in the brief: Phase 5. Compare the vendored files with the official repository again on 8 and 10 January.
-**Ready, not approved:** [a paid Claude run](docs/OPERATIONS.md#a-paid-claude-run); [couples paying for guests](docs/OPERATIONS.md#letting-couples-pay-for-guests); [Claude's connector and Google](docs/OPERATIONS.md#hosted-claude-and-google-checks); [AWS alerts, then analysis](docs/OPERATIONS.md#switching-on-in-order).
+**Next runnable step:** the owner adds [two DNS records and signs in again with two more permissions](docs/OPERATIONS.md#our-own-domain), then says yes to the plan. Deploy, then grade with `node tools/hosted.mjs production --checker --tail`. Apart from that: stage A of the paid evaluation, once an amount is approved. Next in the brief: Phase 5. Compare the vendored files with the official repository again on 8 and 10 January.
+**Ready, not approved:** [paid evaluations in three stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages); [couples paying for guests](docs/OPERATIONS.md#letting-couples-pay-for-guests); [Claude's connector and Google](docs/OPERATIONS.md#hosted-claude-and-google-checks); [AWS alerts, then analysis](docs/OPERATIONS.md#switching-on-in-order).
 **Planned, not built:** [describing a website in words](ARCHITECTURE.md#18-planned-describing-a-website-in-words) and [Customise with AI](docs/BRIEF.md#customise-with-ai-added-31-december-planned-for-phase-5), both Phase 5.
-**Waiting for the owner:** a yes to the staging update; how long demos last, or how many addresses; AWS sign-in; Google credentials; model spending; a licence; the final name ([list](DECISIONS.md#pending-with-the-owner)).
+**Waiting for the owner:** the DNS records, the permissions and a yes for production; an amount for each evaluation stage; whether to update staging too; AWS sign-in; Google credentials; a licence; the final name ([list](DECISIONS.md#pending-with-the-owner)).
 
 The brief in force is [docs/BRIEF.md](docs/BRIEF.md).
 
@@ -40,12 +41,14 @@ Open <http://vow.localhost:8787>, enter two names and press "Make our website". 
 - Cloudflare: Workers Free, staging only: 12 Workers and 2 databases. The `workers.dev` name is in `.private/`; do not rename it. Wrangler is signed in with only the permissions a release needs, without billing
 - Terraform and its plugins are project-local, in `.tools/`. Docker is not installed, so the image is built in CI
 - Private notes are in `.private/`, which is never committed
-- Tests start their own servers on ports 8787, 8790, 8792 (florist), 8798 (evaluation model), 8799 (scripted model) and 8801 (Google stand-in). The allowance tests also use 8798
+- Tests start their own servers on ports 8443, 8444 (the domain rehearsal), 8787, 8790, 8792 (florist), 8798 (evaluation model), 8799 (scripted model) and 8801 (Google stand-in). The allowance tests also use 8798
+
+- `.env.local` holds the owner's provider keys, for evaluations only. The Anthropic one is set. `npm run eval:ready` says so without showing it. Never open that file
 
 ## Not yet known
 
 - How a larger or hosted model behaves. The 2B model finished 28 of 30 conversations, but its instructions were tuned on those same six. On unseen requests it solved 16 of 24
 - Whether the Google and Claude connections work with the real services
-- Wildcard HTTPS hosting
+- What only Cloudflare can show about our own domain: the certificate, the order of routes, one Worker calling another
 - Whether a real provider reports use in the way the couple's allowance expects
 - Trademark status of the name was not checked

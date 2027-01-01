@@ -34,7 +34,7 @@ Solid lines are the product. Dotted lines are operations, and any of them can be
 | EventBridge schedule | Not created unless switched on, and then disabled | None | Written | Cloudflare already runs our real timers |
 | [GitHub workflows](../.github/workflows/check.yml) | Check pull requests; deploy after a person approves | Public repositories run free. A private one has a monthly allowance | A checker, and 14 deliberate breaks it must catch | Checks run on GitHub. Releases and AWS never have |
 | [Docker image](../infra/docker/Dockerfile) | The same checks on any machine | None | Fixed to exact images | Built only in CI. No Docker on the owner's computer |
-| [Evaluations](../evals/cases.json) | 24 unseen requests, graded on what changed | $0 locally | [Results](../TESTING.md#unseen-requests) | Small. One run of each |
+| [Evaluations](../evals/cases.json) | 50 unseen requests, graded on what changed | $0 locally | [Results](../TESTING.md#unseen-requests) | Small. One run of each |
 | [Token budgets](../packages/genesis/src/budget.ts) | One limit on calls and tokens for each message, partner sites included | They lower it | 34 unit tests and [17 in Chrome](../TESTING.md#token-and-call-budgets) | Provisional until a hosted model is measured |
 | [Couple's allowance](../apps/edge/src/allowance.ts) | Lets a couple pay for guests' questions, up to an amount | Real money once switched on. **Off** | 6 unit tests, 6 with a pretend provider, 1 in Chrome | No real provider yet |
 | [Everyday answers](../packages/vow/src/answers.ts) | Answers dates, times and places from the details | They lower it | 46 unit tests, 1 API, 1 in Chrome | English only |
@@ -85,7 +85,7 @@ Both watch the whole account, so another project can set them off. They change n
 | Lambda | Read `inbox/`, write `claims/` and `results/`, write its log | List the bucket, reach anything else, or act after the end date |
 | Terraform | Runs on the owner's computer | Run in GitHub at all |
 
-Cloudflare deployments from GitHub need a stored token, because Wrangler takes one. It should cover only Workers and D1 in this account. AWS needs no stored key.
+Cloudflare deployments from GitHub need a stored token, because Wrangler takes one. It should cover only Workers and D1 in this account, and for production the routes of this one domain. AWS needs no stored key.
 
 ## Switching on, in order
 
@@ -105,6 +105,36 @@ Each row needs its own yes. Before asking, Claude shows the account, the changes
 
 **Before step 7:** GitHub makes a missing environment by itself, without a reviewer, so the gate exists only once the owner adds one. Required reviewers are free on public repositories. Until then, release from the owner's computer.
 
+## Our own domain
+
+**Nothing here is done yet.** The exact plan: `node tools/release.mjs plan production --account ID`. It creates two Workers, two databases, two sets of secrets, two timers and three routes, all free. `npm run domain:check` rehearses it on this computer.
+
+**The owner first,** in this order:
+
+1. In the Cloudflare dashboard, open `vowgenesis.com`, then **DNS**, and add two records, both **Proxied**. The address is a placeholder that leads nowhere; Cloudflare answers before it is used.
+
+   | Type | Name | Content |
+   | --- | --- | --- |
+   | AAAA | `@` | `100::` |
+   | AAAA | `*` | `100::` |
+
+2. In the same place, **SSL/TLS, Edge Certificates**: wait until the universal certificate for `vowgenesis.com, *.vowgenesis.com` is active.
+3. In their own terminal, sign in again with two more permissions, for routes:
+
+   `npx wrangler login --scopes account:read user:read workers_scripts:write workers_tail:read d1:write zone:read workers_routes:write`
+
+**Then, after a yes to the plan:** `node tools/release.mjs deploy production --account ID --approve CODE --live`. Before it changes anything it checks both records and the certificate. Then `node tools/hosted.mjs production --checker --tail`.
+
+| To | Do | What it leaves |
+| --- | --- | --- |
+| Go back to the earlier version | `rollback production`. Only after a second release | Routes, records and data as they are |
+| Take the domain off the air at once | The owner deletes the two DNS records | Workers and data, without an address |
+| Remove production | `teardown production` | The two DNS records, which then lead nowhere. Staging is not touched |
+
+- **From GitHub:** the release workflow needs no change. Its token also needs **Workers Routes: Edit** and **Zone: Read**, for this zone only.
+- **Google** later needs `https://vowgenesis.com/connect/google/callback` as its one return address.
+- Mail is not used. To stop others from sending mail in the domain's name, the owner can add TXT `@` `v=spf1 -all` and TXT `_dmarc` `v=DMARC1; p=reject`. Optional.
+
 ## Hosted Claude and Google checks
 
 After staging is up and graded. **Not walked through yet**, so button names may differ. The owner does every sign-in, approval and secret.
@@ -113,7 +143,7 @@ After staging is up and graded. **Not walked through yet**, so button names may 
 
 `npx wrangler login --scopes account:read user:read workers_scripts:write workers_tail:read d1:write`
 
-Afterwards `npx wrangler logout` ends it.
+Production needs [two more](#our-own-domain). Afterwards `npx wrangler logout` ends it.
 
 **Claude**
 
@@ -131,16 +161,25 @@ Afterwards `npx wrangler logout` ends it.
 
 To undo: remove the connector in Claude, remove the app under the Google account's third-party access, and delete the Google project.
 
-## A paid Claude run
+## Paid evaluations, in three stages
 
-Tests the 24 unseen requests with real models, on this computer. **Not approved, and never run.**
+**Not approved, and never run.** `npm run eval:ready` says which keys are set, without showing them, and estimates each stage. It sends nothing.
 
-1. In the [Claude Console](https://platform.claude.com/), the owner makes a separate workspace, sets its [spend limit](https://platform.claude.com/spending/spend-limits) to $5, leaves automatic reload off, and makes one key in it. The provider's limit is the outer guard.
-2. After a yes to an amount, Claude Code sets `approved_usd` for that model in [hosted.json](../evals/hosted.json). It is a visible change in Git.
-3. In the owner's terminal, so the key never reaches the chat: `read -s EVAL_KEY && export EVAL_KEY`, then `npm run evals -- --hosted claude-sonnet --max-usd 1.50 --max-calls 120 --live-paid`. Opus is `claude-opus`, with `--max-usd 2.50`.
-4. The run stops before a call that could pass either ceiling, and at once if the provider refuses the key or the request. Then `unset EVAL_KEY` and delete the key.
+| Stage | What it does | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 |
+| --- | --- | --- | --- | --- |
+| A | 6 short calls straight to the provider: words, tools, several turns, a schema, a refusal | $0.002 | $0.04 | $0.08 |
+| B | 10 of the unseen conversations, in the real website | $0.04 | $0.82 | $1.63 |
+| C | All 50 | $0.14 | $2.79 | $5.58 |
 
-**What to expect.** Current Claude models always think first, and that counts as output. Our limit of 800 tokens for a chat step may cut some answers short. That is the measurement we need before fixing the budgets. They also refuse to be told which tool to use, so the harness sends "auto" and the site still accepts only the draft it asked for. This goes through Claude's [compatibility address](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), which Anthropic offers for comparing models and not for production.
+Estimates from 1 January 2027, not measurements. They take the text our scripted runs really sent, twice the calls, 15% more tokens and 450 tokens written per call, at prices read that day and with no discount for repeated text. That discount could take about a fifth off. A real model could still need more, so each run has its own ceiling.
+
+1. At the provider, the owner makes a key only for this, with a low spending limit and automatic reload off. That limit is the outer guard.
+2. The key goes in `.env.local`, which is never committed: `ANTHROPIC_API_KEY=`, `OPENAI_API_KEY=` or `OPENROUTER_API_KEY=`, and `VOW_DEFAULT_PROVIDER=anthropic`. Then `chmod 600 .env.local`.
+3. After a yes to an amount for one model, Claude Code writes it in [hosted.json](../evals/hosted.json), such as `"anthropic/claude-sonnet-5-6": 1.5`. It is a visible change in Git, and is used up across runs.
+4. Stage A: `npm run eval:smoke -- --provider anthropic --model claude-sonnet-5-6 --max-usd 0.15 --max-calls 10 --live-paid`
+5. Stage B, only if A passes: `npm run evals -- --stage B --provider anthropic --model claude-sonnet-5-6 --max-usd 1.50 --max-calls 150 --live-paid`. Stage C is the same with `--stage C`, and needs a larger amount.
+
+A run stops before a call that could pass either ceiling, and at once if the provider refuses. It never moves to another provider. `npm run keys:check` looks for the keys in everything we publish, build, deploy or report.
 
 ## Letting couples pay for guests
 
@@ -165,7 +204,7 @@ A couple stops their own with **Stop paying now**. Removing `SPONSORED_AI` and d
 
 - The timer gives back ended demos every 15 minutes, four at a time, and clears old records once a day before 04:00 UTC. **Staging does this only after the next approved deployment.** Until then its six addresses can fill up.
 - Kept weddings are never touched. Nothing else deletes one but its owner.
-- If all addresses are taken by weddings that have not ended, a new visitor is told so. The choices are a larger pool (a new plan) or [a domain](../ARCHITECTURE.md#from-ready-made-addresses-to-any-address).
+- If all addresses are taken by weddings that have not ended, a new visitor is told so. A larger pool needs a new plan. [On our own domain](#our-own-domain) there is no fixed number.
 
 ## Publishing to GitHub
 
