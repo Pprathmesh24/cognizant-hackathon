@@ -81,8 +81,9 @@
 Nothing here blocks local work.
 
 1. **The next deployment.** Staging runs commit `eeb44f4`. Everything since waits for a yes to its own plan. Until then staging never gives addresses back. Production is a separate, later decision.
-2. **Spending.** None is approved. Model credit (about $3–5) and a domain (about $11) are the only likely needs. The couple's allowance also needs an amount and a key before it can be real.
-3. **Final name.** Vow is a working name. [An AI wedding planner on the App Store](https://apps.apple.com/us/app/-/id6760184714) already uses it.
-4. **Google credentials**, to try the live Calendar, Drive and Sheets adapters.
-5. **AWS.** An account, then a yes to the billing bootstrap, then a separate yes to the workload.
-6. **A licence for our own code.** The overview page says "Everything you build is open source". The vendored runtime keeps its own Apache licence.
+2. **Room for judges.** Demos last 21 days, so none made on staging ends before 21 January, after the deadline. Only six can exist at once until someone deletes one. Judging needs shorter demos (3 days, say), a larger pool (24 is planned for production), or a domain.
+3. **Spending.** None is approved. Model credit (about $3–5) and a domain (about $11) are the only likely needs. The couple's allowance also needs an amount and a key before it can be real.
+4. **Final name.** Vow is a working name. [An AI wedding planner on the App Store](https://apps.apple.com/us/app/-/id6760184714) already uses it.
+5. **Google credentials**, to try the live Calendar, Drive and Sheets adapters.
+6. **AWS.** An account, then a yes to the billing bootstrap, then a separate yes to the workload.
+7. **A licence for our own code.** The overview page says "Everything you build is open source". The vendored runtime keeps its own Apache licence.

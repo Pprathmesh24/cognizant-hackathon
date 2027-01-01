@@ -11,10 +11,10 @@ Update this at the end of each phase and before a long session is compacted.
 **Last run against outside sites:** 31 December, 23:57 UTC. 17 of 17, [two sites owned by others](TESTING.md#two-independent-sites).
 **Last real local model run:** 31 December, 15:00 UTC, before the budgets existed: 24 of 24 unseen requests stayed safe, 16 of 24 were solved ([results](TESTING.md#unseen-requests)).
 **What works and what does not, honestly:** [docs/GENESIS_AUDIT.md](docs/GENESIS_AUDIT.md).
-**Next runnable step:** the owner says yes to a staging update. Then deploy and grade again with `--checker --tail`. **Until then staging gives no addresses back, so its six can fill up.** Next in the brief: Phase 5. Compare the vendored files with the official repository again on 8 and 10 January.
+**Next runnable step:** the owner says yes to a staging update. Then deploy and grade again with `--checker --tail`. **Until then staging gives no addresses back. Even after it, demos last 21 days, so its six addresses can fill up before the deadline** ([choice for the owner](DECISIONS.md#pending-with-the-owner)). Next in the brief: Phase 5. Compare the vendored files with the official repository again on 8 and 10 January.
 **Ready, not approved:** [a paid Claude run](docs/OPERATIONS.md#a-paid-claude-run); [couples paying for guests](docs/OPERATIONS.md#letting-couples-pay-for-guests); [Claude's connector and Google](docs/OPERATIONS.md#hosted-claude-and-google-checks); [AWS alerts, then analysis](docs/OPERATIONS.md#switching-on-in-order).
 **Planned, not built:** [describing a website in words](ARCHITECTURE.md#18-planned-describing-a-website-in-words) and [Customise with AI](docs/BRIEF.md#customise-with-ai-added-31-december-planned-for-phase-5), both Phase 5.
-**Waiting for the owner:** a yes to the staging update; AWS sign-in; Google credentials; model spending; a licence; the final name ([list](DECISIONS.md#pending-with-the-owner)).
+**Waiting for the owner:** a yes to the staging update; how long demos last, or how many addresses; AWS sign-in; Google credentials; model spending; a licence; the final name ([list](DECISIONS.md#pending-with-the-owner)).
 
 The brief in force is [docs/BRIEF.md](docs/BRIEF.md).
 
