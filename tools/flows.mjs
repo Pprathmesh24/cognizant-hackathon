@@ -7,6 +7,7 @@ import http from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { startStack } from "./stack.mjs";
+import { middle } from "./stats.mjs";
 
 const at = process.argv.indexOf("--live"), live = at > 0 ? process.argv[at + 1] : null;
 const runs = Number((live ? process.argv[at + 2] : process.argv[2]) ?? 5) || 5;
@@ -82,7 +83,7 @@ const freeMemory = () => { try { return Number(/(\d+)%\s*$/.exec(execFileSync("m
 let stopped = null;
 const rows = [], file = `${root}reports/${live ? `flows-live-${live.replace(/[^\w.]+/g, "-")}` : "flows-scripted"}.json`;
 mkdirSync(`${root}reports`, { recursive: true });
-const mid = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+const mid = middle;
 const summary = () => Object.keys(flows).filter((n) => rows.some((r) => r.flow === n)).map((flow) => {
   const r = rows.filter((x) => x.flow === flow);
   return { flow, succeeded: `${r.filter((x) => x.ok).length} of ${r.length}`, median_seconds: mid(r.map((x) => x.seconds)), model_calls: mid(r.map((x) => x.model_calls)), input_tokens: mid(r.map((x) => x.input_tokens)), estimated_input: mid(r.map((x) => x.estimated_input)), output_tokens: mid(r.map((x) => x.output_tokens)), contact_questions: mid(r.map((x) => x.asked.contact)), approvals: mid(r.map((x) => x.asked.approve)), windows: mid(r.map((x) => x.asked.window)) };

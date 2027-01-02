@@ -95,6 +95,13 @@
 | 89 | Only a model call is ever repeated by itself. A whole message is sent again only by a person | A model call changes nothing. A message may already have done something | Repeating the message. Never repeating anything |
 | 90 | Fresh evaluation cases are written by somebody who has not seen the code, and we do not read them to mend things | We had worked on all the others | Changing the words of old cases |
 | 91 | Sonnet 5.6 stays the model for everything. Opus is not used, by itself or otherwise, until our own gaps are closed and both are compared again | [Measured](docs/EVALUATION_ROUND_2.md): Opus was better in two of four cases, at 2.2 times the cost, and both point to facts our tools do not give | Opus for all planning. Moving to Opus by a guess |
+| 92 | Conditions travel between assistants in a short form, which fixed code writes into the one text the official runtime carries | Almost none reached other businesses. No extra model call, and any site can still read it | A longer free text: that is what failed. Changing the runtime. Sending the whole conversation |
+| 93 | On our own site missing words are added. To another site they never are: our assistant is told instead | Helpers may know what the couple said. Another business may not, unless the person sees it first | Adding them everywhere, which would leak. Saying nothing, which hides the loss |
+| 94 | **Tools are not filtered by the words of a message** | 67 of 67 checked choices were right with 20 tools. A filter hid a needed tool in 10 to 37% of real messages | A filter; a model call to sort requests; tools in layers |
+| 95 | No planner or task list. How things stand is read from records and receipts | They already hold the truth, and a second list could disagree | An orchestration framework |
+| 96 | The page writes what really happened under each answer, and corrects a false claim | An answer is not proof. It needs no model | Hiding or rewriting the answer. Trusting it |
+| 97 | A plan can be saved in parts, and only what is open or no longer fits is asked about again | One business that cannot be reached no longer stops the other. Nothing is booked twice | All or nothing |
+| 98 | Grading version 3. One shared way to work out times | Nine right answers were marked wrong, and a script by hand had published two wrong slowest times | Changing old figures |
 
 ## Experimental, not decided
 
@@ -104,10 +111,10 @@ Settings we can change after measuring: every [token, call and cost limit](ARCHI
 
 Nothing here blocks local work.
 
-1. **Which [mends](docs/EVALUATION_ROUND_2.md#what-to-mend-first) to build.** We recommend 1 to 4 and the grading. None is built.
+1. **[The next paid comparison](docs/HARNESS.md#the-next-paid-comparison-ready-and-not-approved):** about $1.45 to $2.90, with a ceiling of $3.50. It shows whether the harness helps a real model.
 1. **Production on `vowgenesis.com`.** Ready, with [its steps](docs/OPERATIONS.md#our-own-domain). It needs two DNS records and two more Wrangler permissions from the owner, then a yes to the plan.
 2. **Updating staging.** It runs commit `eeb44f4`, so it gives no addresses back and can fill up after six demos. With production live this matters less.
-3. **Spending on models.** $9.38 is spent in two rounds, and the approval is withdrawn. Nothing more is approved. [One small comparison](docs/EVALUATION_ROUND_2.md#recommended-next) is worth doing after the mends, for about $1.30. The couple's allowance also needs an amount and a key before it can be real.
+3. **Spending on models.** $9.38 is spent in two rounds, and the approval is withdrawn. Nothing more is approved. The couple's allowance also needs an amount and a key before it can be real.
 4. **Final name.** Vow is a working name. [An AI wedding planner on the App Store](https://apps.apple.com/us/app/-/id6760184714) already uses it.
 5. **Google credentials**, to try the live Calendar, Drive and Sheets adapters.
 6. **AWS.** An account, then a yes to the billing bootstrap, then a separate yes to the workload.

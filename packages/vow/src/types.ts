@@ -24,7 +24,7 @@ export interface Guest {
 }
 
 /** Requests carry counts only: never names, contacts or notes. */
-export interface RoomRequest { event_ref: string; version: number; check_in: string; nights: number; doubles: number; singles: number; step_free: number; guests: number }
+export interface RoomRequest { event_ref: string; version: number; check_in: string; nights: number; doubles: number; singles: number; step_free: number; guests: number; /** What matters most to the couple when rooms are chosen. */ prefer?: "price" | "nearest" }
 export interface Pickup { place: "airport" | "station"; ready_at: number; passengers: number; step_free: number }
 export interface TravelRequest { event_ref: string; version: number; date: string; arrive_by: number; /** When the same vehicles take everyone home. */ leave_at?: number; pickups: Pickup[] }
 export interface MealTotals { event_ref: string; version: number; as_of: string; date: string; confirmed_meals: number; by_menu: Record<Menu, number> }

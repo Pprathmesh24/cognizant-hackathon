@@ -2,7 +2,7 @@ import { type Claims, randomToken, type Review, sign } from "../../../packages/g
 import { type CoachQuote, describeCoach, PLACES, planTrips, VEHICLES } from "../../../packages/vow/src/coach.ts";
 import { describePhotos, DELIVERY, freePhotographers, PACKAGES, PHOTOGRAPHERS, type PhotoQuote, quotePhotography } from "../../../packages/vow/src/photography.ts";
 import { type PartnerKey, PARTNERS } from "../../../packages/vow/src/sites.ts";
-import { describeStay, HOTELS, quoteStay, roomsLeft, STAY_POLICIES, stockKey, type StayQuote } from "../../../packages/vow/src/stay.ts";
+import { describeStay, HOTELS, otherChoice, quoteStay, roomsLeft, STAY_POLICIES, stockKey, type StayQuote } from "../../../packages/vow/src/stay.ts";
 import { clock, type EventRequest, money, type Pickup, type Result, type RoomRequest, type TravelRequest } from "../../../packages/vow/src/types.ts";
 import { describeVenue, HOUSE_RULES, otherDates, quoteVenue, SPACES, type VenueQuote, venueTaken } from "../../../packages/vow/src/venue.ts";
 import { type Env, originOf, Refusal } from "./env.ts";
@@ -82,7 +82,7 @@ async function quoted(call: PartnerCall, q: { day: string; nights?: number; atta
   const validUntil = new Date(Date.now() + QUOTE_DAYS * 86_400_000).toISOString();
   await call.env.DB.prepare("INSERT INTO partner_quotes (partner, id, event_ref, day, nights, request, quote, total, valid_until, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .bind(call.partner, id, eventRef(call.sly), q.day, q.nights ?? 1, JSON.stringify(q.request), JSON.stringify(q.quote), total, validUntil, new Date().toISOString()).run();
-  return { ok: true, quote_id: id, based_on: q.attached ? "details attached by the calling site" : "numbers in the request", ...q.shown, valid_until: validUntil.slice(0, 10), holds_nothing_yet: true, ...(q.attached ? { next: "The quote is finished. Reply with its id, total and date now. Do not quote again." } : {}),
+  return { ok: true, quote_id: id, based_on: q.attached ? "details attached by the calling site" : "numbers in the request", ...q.shown, valid_until: validUntil.slice(0, 10), holds_nothing_yet: true, ...(q.attached ? { next: "The quote is finished. Reply now with its id, total and date, and say for each condition in the request whether this meets it. Do not quote again." } : {}),
     sly_data: { [desk.receipt]: await receipt(call, { status: "quote", id, request: q.request, quote: q.quote, total, valid_until: validUntil }) } };
 }
 
@@ -203,10 +203,11 @@ export const PARTNER_HANDLERS: Record<PartnerKey, Record<string, Handler>> = {
       const attached = call.sly.room_request as RoomRequest | undefined;
       const src = attached ?? call.args;
       const need = { check_in: futureDay(src.check_in), nights: Math.max(1, count(src.nights ?? 1, 7)), doubles: count(src.doubles, 60), singles: count(src.singles, 30), step_free: count(src.step_free, 20) };
-      const result = quoteStay(need, await takenAcross(call, need.check_in, need.nights, replacing(call, attached)), call.args.prefer === "nearest" ? "nearest" : "price");
+      // What the couple's own site attached comes first. Otherwise it is what the desk read in the request.
+      const gone = await takenAcross(call, need.check_in, need.nights, replacing(call, attached)), prefer = (attached?.prefer ?? call.args.prefer) === "nearest" ? "nearest" as const : "price" as const, result = quoteStay(need, gone, prefer);
       if (!result.ok) return result;
       const request = attached ?? { ...need, event_ref: eventRef(call.sly), version: 0 };
-      return quoted(call, { day: need.check_in, nights: need.nights, attached, request, quote: result.quote, shown: describeStay(result.quote) });
+      return quoted(call, { day: need.check_in, nights: need.nights, attached, request, quote: result.quote, shown: { ...describeStay(result.quote), ...otherChoice(need, gone, prefer, result.quote) } });
     },
     reserve_rooms: reserve, look_up_room_booking: lookUp, cancel_room_booking: cancel,
   },

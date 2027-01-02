@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { digest } from "./evidence.mjs";
 import { startStack } from "./stack.mjs";
 
-const root = new URL("../", import.meta.url).pathname, results = [], blocked = [], CHECKS = 23, began = digest();
+const root = new URL("../", import.meta.url).pathname, results = [], blocked = [], CHECKS = 24, began = digest();
 mkdirSync(`${root}reports`, { recursive: true });
 const run = (name, command, args, counts) => new Promise((done) => {
   const from = Date.now(), child = spawn(command, args, { cwd: root, env: { ...process.env, NO_COLOR: "1", PATH: `${root}node_modules/.bin:${process.env.PATH}` } });
@@ -51,6 +51,7 @@ if (first.at(-1)) {
   await run("cold-start", "node", ["tools/cold.mjs", "3"], lines); await new Promise((r) => setTimeout(r, 1500));
   await run("budgets", "node", ["tools/budgets.mjs"], lines); await new Promise((r) => setTimeout(r, 1500));
   await run("incident", "node", ["tools/incident.mjs"], lines); await new Promise((r) => setTimeout(r, 1500));
+  await run("harness", "node", ["tools/harness.mjs"], lines); await new Promise((r) => setTimeout(r, 1500));
   await run("hosted-rehearsal", "node", ["tools/hosted.mjs", "local"]); await new Promise((r) => setTimeout(r, 1500));
   await run("evals", "node", ["tools/evals.mjs"]); await new Promise((r) => setTimeout(r, 1500));
   await run("domain", "node", ["tools/domain-check.mjs"], lines);

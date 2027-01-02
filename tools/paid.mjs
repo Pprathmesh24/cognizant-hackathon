@@ -6,7 +6,7 @@ import { ceiling, notApproved } from "./ceiling.mjs";
 import { keyFor, readiness } from "./env-local.mjs";
 
 const root = new URL("../", import.meta.url).pathname, LEDGER = `${root}.private/paid-runs.json`, YES = `${root}.private/paid-approval.json`, LOCK = `${root}.private/paid-runs.lock`;
-export const STAGES = { A: "connection, tools and structured answers, straight to the provider", B: "a small set of real conversations", C: "every conversation", growth: "drafting, unknown services, very long talks", fresh: "new cases nobody has worked on", hardest: "the twelve hardest, five times each" };
+export const STAGES = { A: "connection, tools and structured answers, straight to the provider", B: "a small set of real conversations", C: "every conversation", growth: "drafting, unknown services, very long talks", fresh: "the new cases of 1 January, used once", unseen: "new cases nobody has worked on", hardest: "the twelve hardest, five times each" };
 const read = (f, none) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : none);
 /** An approval in force is private and is never committed. The published file holds only the settings, with nothing approved. */
 export const agreed = (file = YES) => { const open = read(`${root}evals/hosted.json`, {}); return { ...open, approved_usd: { ...open.approved_usd, ...read(file, {}).approved_usd } }; };

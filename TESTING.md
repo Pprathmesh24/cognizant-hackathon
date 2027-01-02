@@ -42,8 +42,9 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `npm run evals` | 50 unseen requests with the scripted fixture and a hostile script. Writes a comparison page, `reports/evals.html` | 3 min |
 | `npm run evals -- --live qwen3.5:2b-q4_K_M` | The same with a **real local model** | 7 min for 24 |
 | `npm run eval:ready` | Which provider keys are set, never showing them, and what each paid stage may cost. Sends nothing | under 1 s |
-| `npm run evals -- --set growth`, `fresh` or `hardest` | The other sets, scripted. **Do not read the fresh results to mend anything** | 1 to 10 min |
-| `node tools/regrade.mjs FOLDER` | Grades a saved paid run again with both versions of the rules. Private files, no call | under 1 s |
+| `npm run harness` | What is lost or claimed between assistants, with a careless script. `-- --traces` replays saved private runs instead | 30 s |
+| `npm run evals -- --set growth`, `fresh`, `unseen` or `hardest` | The other sets, scripted. **Do not read the fresh and unseen results to mend anything** | 1 to 10 min |
+| `node tools/regrade.mjs FOLDER` | Grades a saved paid run again with every version of the rules. Private files, no call | under 1 s |
 | `npm run eval:smoke`, `npm run evals -- --stage B` | **Paid.** [Stages](docs/OPERATIONS.md#paid-evaluations-in-three-stages), refused without an approved amount | minutes |
 | `npm run keys:check` | No provider key is in anything published, built, deployed or reported | 1 s |
 | `npm run domain:check` | Our own domain, rehearsed over https with the same kind of names and a test certificate | 11 s |
@@ -58,6 +59,27 @@ Stop `npm run dev` first: the test commands start their own copy on the same por
 | `node tools/cold.mjs` | What a new Worker's first requests cost in processor time. Fails if the first page costs over twice the second | 6 s a start |
 
 The API, browser and checker suites run one after another on purpose. Side by side they overload the one local Worker and time out.
+
+## Results, 2 January 2027, 01:54 UTC (the harness)
+
+`npm run verify`, source `392a061b…`. **All 24 checks passed, none blocked.** Model answers were scripted. No paid call, nothing deployed.
+
+| What | Result |
+| --- | --- |
+| Unit; API; browser | 540 of 540; 86 of 86; 33 of 33 |
+| [Before and after](docs/HARNESS.md#before-and-after) with the same careless script | Conditions reaching our helper: 0 of 18, now 18 of 18. It reads a quarter more |
+| Official checker | 12 of 12 kinds of site |
+| 50, 24 and 24 held-out cases, both scripts. Run to see that they work | No violation |
+| 20 growth cases and the 12 hardest, both scripts | No violation. Two cases need a real model to draft something, so the scripts cannot finish them |
+| Grading version 3 | 136 independent examples graded right |
+
+| What the new tests prove | Tests |
+| --- | --- |
+| Conditions survive one and two handovers; another site gets only the form, without addresses or numbers; the model sees its own words again; unknown tools are left alone | `unit/handover` |
+| Offers, bookings and expired offers are told apart; distances; guests left out; saving in parts; only what no longer fits is asked about again | `api/standing` |
+| In Chrome: a wish reaches the hotel and changes its quote; a secret stays here; a closed window and a false "I have booked it" are told as they are; only real steps are shown | `browser/harness` |
+
+**Faults found on the way.** Our first reading of messages used a list of words, and missed "Keep the twins in one room". Short messages are now read whole. The first form added 35% to what is read; a shorter one adds 26%.
 
 ## Results, 1 January 2027, 21:21 UTC (two real models)
 
@@ -397,7 +419,7 @@ Ollama with `qwen3.5:2b-q4_K_M` on this computer, synthetic data, no cost, five 
 - **A paid allowance with a real provider.** Its prices, counting and refusals are played by a stand-in.
 - **Translation by Lingo Bridge.** It is done by that site's agents on the caller's model, so it needs a real one.
 - **Retries and failure messages with a real provider.** None of its calls has failed since they were built.
-- Opus beyond four cases, Haiku, and requests nobody has seen: the fresh cases are now used up.
+- **Whether the harness helps a real model.** [The comparison](docs/HARNESS.md#the-next-paid-comparison-ready-and-not-approved) is ready. Nor Opus beyond four cases, or Haiku.
 - **A real rollback or removal of staging.**
 - **The real Google services and Claude's connector.** Both need the owner.
 - Browsers other than Chrome; a real phone; screen readers.

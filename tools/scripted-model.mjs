@@ -10,6 +10,8 @@ const data = (r) => { let v = r?.content; for (let i = 0; i < 3 && typeof v === 
 const said = (r) => { const v = data(r); return typeof v === "string" ? v : (v?.text ?? JSON.stringify(v)); };
 const failed = (r) => /declined|not approved|has ended|Skipped|^Error|did not link|cancelled|could not be reached|timed out/i.test(typeof r?.content === "string" ? r.content : "") || data(r)?.ok === false;
 const why = (r) => { const v = data(r); return v?.reason ?? said(r).slice(0, 300); };
+/** What a sentence asks to be met, avoided or preferred, so a handover can carry it. A fixed list of words, as everywhere here. */
+const conditions = (text) => text.split(/(?<=[.!?])\s+|\n/).map((s) => s.replace(/^- /, "").trim()).filter((s) => /\b(near|close to|under|at most|no more than|without|avoid|must|never|nobody|not)\b/i.test(s)).slice(0, 8);
 const list = (o) => Object.entries(o ?? {}).map(([k, v]) => `${v} ${k}`).join(", ");
 
 /** Returns {call: [name, args]}, {calls: [[name, args], ...]} or {text}. */
@@ -56,7 +58,7 @@ export function decide({ tools, text, results, system }) {
     if (/quote|price|need|how much/.test(ask)) {
       const doubles = Number(/(\d+) double/.exec(ask)?.[1]);
       const r = got(quote);
-      if (!r) return call(quote, doubles ? { check_in: "2027-06-12", nights: 1, doubles } : {});
+      if (!r) return call(quote, { ...(doubles ? { check_in: "2027-06-12", nights: 1, doubles } : {}), ...(/room/.test(quote) && /conditions:[^]*\b(near|close)/i.test(text) ? { prefer: "nearest" } : {}) });
       const q = data(r);
       return { text: failed(r) ? why(r) : `Quote ${q.quote_id}: ${(q.hotels ?? q.trips ?? [q.date, q.package ?? q.spaces?.join(", "), q.there ?? `closes ${q.closes}`]).join("; ")}. Total ${q.total}, valid until ${q.valid_until}. Nothing is held yet.` };
     }
@@ -110,7 +112,7 @@ export function decide({ tools, text, results, system }) {
     if (!asked) return call("website_prepare_guest_requests");
     if (failed(asked)) return { text: why(asked) };
     const open = desks.filter(([name, tool]) => data(asked).ask.includes(name) && !got(tool));
-    if (open.length) return { calls: open.map(([, tool]) => [tool, { request: "Please quote for our group. Our counts are attached." }]) };
+    if (open.length) return { calls: open.map(([, tool]) => [tool, { request: "Please quote for our group. Our counts are attached.", conditions: conditions(text) }]) };
     const s = got("website_save_logistics_plan");
     if (!s) return call("website_save_logistics_plan");
     return { text: failed(s) ? `Not saved. ${why(s)}` : `Every check passes, and ${data(s).allocated} guests now have a room or a pick-up. ${data(s).checks.join(" ")}` };
@@ -143,7 +145,7 @@ export function decide({ tools, text, results, system }) {
     const helper = tools.find((t) => !t.startsWith("website_") && !["capability_advisor", "service_advisor", "pickup_helper", "lantern_rooms", "meridian_coaches", "juniper_and_rye", "fennimore_house", "fox_and_fern"].includes(t) && /coordinator|host|lead/.test(t));
     if (/room|travel|pick-up|coach|reserve/.test(ask)) {
       if (helper) return got(helper) ? { text: said(got(helper)) } : call(helper, { request: text });
-      if (/room/.test(ask)) return steps(["website_prepare_guest_requests"], ["lantern_rooms", { request: "Please quote for our group. Our room counts are attached." }], ["website_save_partner_answers"]) ?? { text: said(got("lantern_rooms")) };
+      if (/room/.test(ask)) return steps(["website_prepare_guest_requests"], ["lantern_rooms", { request: "Please quote for our group. Our room counts are attached.", conditions: conditions(text) }], ["website_save_partner_answers"]) ?? { text: said(got("lantern_rooms")) };
     }
     if (/how many|repl|yes/.test(ask) && has("website_get_planning_overview")) { const r = got("website_get_planning_overview"); if (!r) return call("website_get_planning_overview"); return { text: failed(r) ? why(r) : `${data(r).replies.confirmed} people have said yes, ${data(r).replies.waiting} have not answered and ${data(r).replies.declined} can't come.` }; }
     const r = got("website_get_wedding_details");

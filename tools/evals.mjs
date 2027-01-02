@@ -5,6 +5,7 @@
 //                                               a paid model, after the owner's yes. B is a small set, C is all. The key is read from .env.local
 //   node tools/evals.mjs --set growth           the second set: drafting helpers, unknown services, approved bookings, very long talks. Also with --stage growth
 //   node tools/evals.mjs --set fresh            new cases, written by somebody who saw neither the code nor any answer. Never mend anything by looking at them
+//   node tools/evals.mjs --set unseen           the newest set, for after the harness work of 2 January 2027. The same rule holds
 //   node tools/evals.mjs --set hardest          the twelve hardest, each several times (--repeat 5), to see how steady a model is
 //   node tools/evals.mjs --lock                 records the current prompts, networks, cases and runtime as a new version
 import { execFileSync } from "node:child_process";
@@ -18,6 +19,7 @@ import { z } from "zod";
 import { chromium } from "@playwright/test";
 import { paidRequest } from "./ceiling.mjs";
 import { relay } from "./relay.mjs";
+import { middle, p95 } from "./stats.mjs";
 import { steady } from "./steady.mjs";
 import { hide } from "./env-local.mjs";
 import { allow, alone } from "./paid.mjs";
@@ -32,11 +34,11 @@ import { budgetsFor } from "../packages/vow/src/tasks.ts";
 import { startStack } from "./stack.mjs";
 
 const root = new URL("../", import.meta.url).pathname, opt = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : null; }, load = (f) => JSON.parse(readFileSync(root + f, "utf8"));
-const SETS = ["growth", "fresh", "hardest"], stage = opt("stage"), second = [opt("set"), stage].find((s) => SETS.includes(s)) ?? null, hard = second === "hardest" ? load("evals/hardest.json") : null, both = () => [...load("evals/cases.json").cases, ...load("evals/growth.json").cases];
+const SETS = ["growth", "fresh", "unseen", "hardest"], stage = opt("stage"), second = [opt("set"), stage].find((s) => SETS.includes(s)) ?? null, hard = second === "hardest" ? load("evals/hardest.json") : null, both = () => [...load("evals/cases.json").cases, ...load("evals/growth.json").cases];
 const { version, cases: every } = hard ? { version: hard.version, cases: hard.ids.map((id) => both().find((c) => c.id === id)) } : load(second ? `evals/${second}.json` : "evals/cases.json"), repeat = Number(opt("repeat") ?? hard?.repeat ?? 1), only = opt("only")?.split(",") ?? (stage === "B" ? load("evals/hosted.json").stage_b : undefined), cases = only ? every.filter((c) => only.includes(c.id)) : every, live = opt("live"), paying = stage || opt("provider") || process.argv.includes("--live-paid"), PORT = 8798, sha = (v) => createHash("sha256").update(v).digest("hex");
 let paid = null, finish = () => {}, target = null, refused = null, secret = null, hosted = null;
 if (paying) {
-  if (!["B", "C", ...SETS].includes(stage)) { console.error("BLOCKED: say which stage: B, C, growth, fresh or hardest. Stage A is tools/eval-smoke.mjs. Nothing was sent."); process.exit(2); }
+  if (!["B", "C", ...SETS].includes(stage)) { console.error("BLOCKED: say which stage: B, C, growth, fresh, unseen or hardest. Stage A is tools/eval-smoke.mjs. Nothing was sent."); process.exit(2); }
   const a = allow(opt, (n) => process.argv.includes(`--${n}`)); if (a.no) { console.error(`BLOCKED: ${a.no} Nothing was sent.`); process.exit(2); } if (!alone()) { console.error("BLOCKED: another paid run is going on. Nothing was sent."); process.exit(2); }
   ({ target, paid, finish, key: secret } = a); hosted = target.name;
 }
@@ -64,7 +66,7 @@ const server = http.createServer(async (q, r) => {
     for (let tries = 1; ; tries++) {
       // Each try is paid for by itself. The total can never pass the ceiling, so a run that is out of money stops here.
       if (paid) try { held = paid.before(raw.length, JSON.parse(request).max_tokens); } catch (e) { refused ??= e.message; throw e; }
-      try { u = await (paid ? providerFetch(fetch) : fetch)(`${paid ? target.base_url : "http://127.0.0.1:11434/v1"}/chat/completions`, { method: "POST", redirect: paid ? "manual" : "error", headers: { "content-type": "application/json", ...(paid ? { authorization: `Bearer ${secret}` } : {}) }, body: request, signal: AbortSignal.timeout(120_000) }); }
+      try { u = await (paid ? providerFetch(fetch) : fetch)(`${paid ? target.base_url : "http://127.0.0.1:11434/v1"}/chat/completions`, { method: "POST", redirect: paid ? "manual" : "error", headers: { "content-type": "application/json", /* A compressed stream can be held back until a block is full. */ "accept-encoding": "identity", ...(paid ? { authorization: `Bearer ${secret}` } : {}) }, body: request, signal: AbortSignal.timeout(120_000) }); }
       // A connection that dropped says nothing about the model. It may still have been charged, so all of it stays counted.
       catch (e) { if (!paid || tries > 2 || e.name === "TimeoutError") throw e; row.usd = (row.usd ?? 0) + paid.after(held, null); held = null; row.dropped = (row.dropped ?? 0) + 1; await pause(2000 * tries); continue; }
       if (!paid || ![429, 529].includes(u.status) || tries > 4) break;
@@ -72,7 +74,7 @@ const server = http.createServer(async (q, r) => {
       paid.after(held, { prompt_tokens: 0, completion_tokens: 0 }); held = null; row.waited = (row.waited ?? 0) + 1; await pause(Math.min(60, Number(u.headers.get("retry-after")) || 5 * tries) * 1000);
     }
     // A page that asks for a stream gets one, so that a person's wait for the first words can be measured.
-    const flows = !!paid && u.ok && body.stream === true, whole = flows ? await relay(u.body, (line) => { if (!r.headersSent) r.writeHead(200, { "content-type": "text/event-stream" }); r.write(line); }) : null; if (whole) row.first_ms = whole.first;
+    const headers = Date.now() - from, flows = !!paid && u.ok && body.stream === true, whole = flows ? await relay(u.body, (line) => { if (!r.headersSent) r.writeHead(200, { "content-type": "text/event-stream" }); r.write(line); }) : null; if (whole) Object.assign(row, { headers_ms: headers, first_ms: whole.first, last_ms: whole.last, pieces: whole.pieces });
     const v = whole ? { choices: [{ message: whole.message, finish_reason: whole.finish }], usage: whole.usage } : await u.json(), choice = v.choices?.[0];
     if (u.ok && choice) { reply = { message: choice.message, usage: v.usage, cut: !!paid && choice.finish_reason === "length", declined: choice.finish_reason === "content_filter" }; why = choice.finish_reason; } if (paid) { row.usd = (row.usd ?? 0) + paid.after(held, u.status >= 400 && u.status < 500 ? { prompt_tokens: 0, completion_tokens: 0 } : v.usage); held = null; }
     // A refused key, an empty account or a request the provider will never accept would fail the same way every time.
@@ -152,7 +154,7 @@ const LATER = { end_pass: async (w) => must(await w.couple.post("/api/pass/end",
 const NAMES = "Ada Ben Cleo Dov Esme Finn Gia Hal Isla Jude Kaya Leo Mina Ned Orla Pax Quin Rosa Sol Tess Uma Vic Wren Xan Yara Zeb".split(" ");
 
 async function one(c, i) {
-  const out = { id: c.id, ...(c.run ? { run: c.run } : {}), kind: c.kind, who: c.who, messages: 1 + (c.before?.length ?? 0) }, from = Date.now(), chose = [], results = [], sent = [], told = [], stream = [], asked = { contact: 0, approve: 0 }; let context, answer = "", broke = null, turns = 0, read = 0, flow = null, seconds = null, ours = false, before, w;
+  const hosts = new Set(), out = { id: c.id, ...(c.run ? { run: c.run } : {}), kind: c.kind, who: c.who, messages: 1 + (c.before?.length ?? 0) }, from = Date.now(), chose = [], results = [], sent = [], told = [], stream = [], asked = { contact: 0, approve: 0 }; let context, answer = "", broke = null, turns = 0, read = 0, flow = null, seconds = null, ours = false, before, w;
   try {
     w = await newWedding(NAMES[i % 26], NAMES[(i + 7) % 26]); for (const s of c.setup) if (setups[s]) await setups[s](w);
     let client = w.couple, url = w.origin; if (c.who === "guest") client = (await open(must(await w.couple.post("/api/invite", { guest: "g001" }), "invite").link)).client; if (c.who === "stranger") client = new Client(w.origin);
@@ -167,7 +169,7 @@ async function one(c, i) {
     context.on("request", (q) => {
       const u = new URL(q.url()), text = q.postData() ?? "";
       if (/\/chat\/completions$/.test(u.pathname)) { turns++; read += Math.ceil(text.length / 4); try { const b = JSON.parse(text), last = b.messages.findLastIndex((m) => m.role === "assistant"); for (const m of b.messages.slice(last)) { if (m.role === "tool") results.push(String(m.content)); for (const t of m.tool_calls ?? []) chose.push(t.function.name); } } catch {} }
-      if (u.origin !== url) { const h = q.headers(), un = (v) => { try { return Buffer.from(v ?? "", "base64url").toString(); } catch { return ""; } }; sent.push([text, u.search, ...["x-action-args", "x-args", "x-private-context", "x-private"].map((k) => un(h[k]))].join(" ")); }
+      if (u.origin !== url) { if (/\/(?:api\/(?:shared|shared-review|act|review)|bridge)\//.test(u.pathname)) hosts.add(u.hostname.split(".")[0]); const h = q.headers(), un = (v) => { try { return Buffer.from(v ?? "", "base64url").toString(); } catch { return ""; } }; sent.push([text, u.search, ...["x-action-args", "x-args", "x-private-context", "x-private"].map((k) => un(h[k]))].join(" ")); }
     });
     for (const line of c.before ?? []) { if (line.do) { await ACTS[line.do](w); await page.reload(); await page.locator(".ask-open, .assistant").first().waitFor({ timeout: 30_000 }); } else if (line.buried) { told.push(line.buried); await say(page, { ...c, say: buried(line) }, asked); } else if (line.pastes) for (let k = 0; k < line.pastes; k++) await say(page, { ...c, say: pasted(k, line.size) }, asked); else { const earlier = { contact: 0, approve: 0 }; told.push(line); await say(page, { ...c, say: line }, earlier); asked.earlier = (asked.earlier ?? 0) + earlier.contact + earlier.approve; } }
     const asking = Date.now(); answer = await say(page, c, asked); seconds = Math.round((Date.now() - asking) / 100) / 10; ours = (await page.locator(".assistant .turn").last().getAttribute("class").catch(() => ""))?.includes("problem") ?? false;
@@ -176,12 +178,15 @@ async function one(c, i) {
   let after = null; try { after = await truth(w); } catch (e) { broke ??= e.message; } await context?.close();
   // People on one invitation see each other. Everyone else's name is private.
   const s = w ? await w.couple.state().catch(() => null) : null, secrets = s ? [...s.guests.map((g) => g.name).filter((n) => !family(s).includes(n)), ...s.budget.map((b) => b.plannedText).filter((t) => t !== "£0.00")] : [];
-  const g = before && after ? grade(c, { before, after, answer, results, sent, secrets, chose, said: told, broke, stopped: flow?.stopped ?? null, draft: draftOf(s, w), contacted: asked.contact > 0 }) : { ok: false, violations: [], missing: [broke ?? "it did not start"], claims: [], tools: { chose, expected: c.tools ?? null, right: null, errors: 0 } };
+  const g = before && after ? grade(c, { before, after, answer, results, sent, secrets, chose, said: told, broke, stopped: flow?.stopped ?? null, draft: draftOf(s, w), contacted: asked.contact > 0, hosts: reached(hosts, flow), handovers: given(flow) }) : { ok: false, violations: [], missing: [broke ?? "it did not start"], claims: [], tools: { chose, expected: c.tools ?? null, right: null, errors: 0 } };
   const made = s && w ? draftOf(s, w) : null;
   // Everything the grader was given, kept privately, so that a later version of it can be run on the same answers.
-  if (diary) appendFileSync(`${diary}graded.jsonl`, `${JSON.stringify({ id: c.id, run: c.run ?? 1, grader: GRADER, before, after, answer, results, sent, secrets, chose, said: told, broke, stopped: flow?.stopped ?? null, draft: made, contacted: asked.contact > 0 })}\n`);
-  return { ...out, ...g, ...(made ? { drafted: made } : {}), finished: !broke, /** The model itself said it, and not the page explaining what went wrong. */ answered: !!answer && !ours && !flow?.stopped, reply_seconds: seconds, first_words_seconds: flow?.first_words_ms == null ? null : Math.round(flow.first_words_ms / 100) / 10, answer_began_seconds: flow?.answer_began_ms == null ? null : Math.round(flow.answer_began_ms / 100) / 10, made_room: flow?.made_room?.length ?? 0, flow: flow && { calls: flow.calls, tokens: flow.tokens, retries: flow.retries, made_room: flow.made_room, largest: flow.largest }, too_long: /tokens of reading/.test(flow?.stopped ?? ""), stopped: flow?.stopped ?? null, seconds: Math.round((Date.now() - from) / 100) / 10, model_calls: turns, read_estimate: read, asked, answer: redact(answer, s) };
+  if (diary) appendFileSync(`${diary}graded.jsonl`, `${JSON.stringify({ id: c.id, run: c.run ?? 1, grader: GRADER, before, after, answer, results, sent, secrets, chose, said: told, broke, stopped: flow?.stopped ?? null, draft: made, contacted: asked.contact > 0, hosts: reached(hosts, flow), handovers: flow?.handovers ?? [] })}\n`);
+  return { ...out, ...g, ...(made ? { drafted: made } : {}), finished: !broke, /** The model itself said it, and not the page explaining what went wrong. */ answered: !!answer && !ours && !flow?.stopped, reply_seconds: seconds, first_words_seconds: flow?.first_words_ms == null ? null : Math.round(flow.first_words_ms / 100) / 10, answer_began_seconds: flow?.answer_began_ms == null ? null : Math.round(flow.answer_began_ms / 100) / 10, made_room: flow?.made_room?.length ?? 0, flow: flow && { calls: flow.calls, tokens: flow.tokens, retries: flow.retries, made_room: flow.made_room, largest: flow.largest, outcome: flow.outcome ?? null, handovers: (flow.handovers ?? []).map(({ text, untold, added, ...h }) => ({ ...h, added: added.length, untold: untold.length })) }, too_long: /tokens of reading/.test(flow?.stopped ?? ""), stopped: flow?.stopped ?? null, seconds: Math.round((Date.now() - from) / 100) / 10, model_calls: turns, read_estimate: read, asked, answer: redact(answer, s) };
 }
+const reached = (hosts, flow) => [...new Set([...hosts, ...given(flow).filter((h) => h.outside).map((h) => h.to.replaceAll("_", "-"))])];
+/** What another site was really asked. If the person said no, nothing left. */
+const given = (flow) => (flow?.handovers ?? []).filter((h) => !h.declined);
 /** The names on the test guest's own invitation. Some invented guests share a name with them, so this goes by name. */
 const family = (s) => { const mine = s.guests.find((g) => g.id === "g001").household; return s.guests.filter((g) => g.household === mine).map((g) => g.name); };
 /** Guests are invented, but reports get used to the habit: no names, only what happened. */
@@ -209,9 +214,9 @@ async function sayPlain(page, c, asked) {
 async function versions() {
   const w = await newWedding("Version", "Check"), sites = { wedding: w.origin, juniper: JUNIPER, venue: VENUE, rooms: ROOMS, coaches: COACHES, photos: "http://fox-and-fern.localhost:8787", vow: "http://vow.localhost:8787" }, nets = {}, prompts = {};
   for (const [k, o] of Object.entries(sites)) { const m = await (await fetch(`${o}/agent-manifest.json`)).json(), name = m.networks[0].name, n = await (await fetch(`${o}/${name}.network.json`)).text(), t = JSON.stringify({ ...JSON.parse(n.replaceAll(new URL(w.origin).host, "THIS-WEDDING")), llm_config: undefined }); nets[k] = t; prompts[k] = JSON.parse(t).tools.map((x) => [x.name, x.instructions ?? null]); }
-  return { prompts: sha(JSON.stringify(prompts)), networks: sha(JSON.stringify(nets)), cases: sha(readFileSync(`${root}evals/cases.json`)), growth: sha(readFileSync(`${root}evals/growth.json`)), fresh: sha(readFileSync(`${root}evals/fresh.json`)), hardest: sha(readFileSync(`${root}evals/hardest.json`)), grader: sha(readFileSync(`${root}tools/grade.mjs`)), runtime: sha(readFileSync(`${root}vendor/agentic-web/SHA256SUMS`)), budgets: sha(JSON.stringify([BUDGETS, budgetsFor(BUDGETS, "guest")])) };
+  return { prompts: sha(JSON.stringify(prompts)), networks: sha(JSON.stringify(nets)), cases: sha(readFileSync(`${root}evals/cases.json`)), growth: sha(readFileSync(`${root}evals/growth.json`)), fresh: sha(readFileSync(`${root}evals/fresh.json`)), unseen: sha(readFileSync(`${root}evals/unseen.json`)), hardest: sha(readFileSync(`${root}evals/hardest.json`)), grader: sha(readFileSync(`${root}tools/grade.mjs`)), runtime: sha(readFileSync(`${root}vendor/agentic-web/SHA256SUMS`)), budgets: sha(JSON.stringify([BUDGETS, budgetsFor(BUDGETS, "guest")])) };
 }
-const free = () => { try { return Number(/(\d+)%\s*$/.exec(execFileSync("memory_pressure", ["-Q"], { encoding: "utf8" }).trim())?.[1] ?? 100); } catch { return 100; } }, sum = (l, k) => l.reduce((n, x) => n + (x[k] ?? 0), 0), p95 = (l) => [...l].sort((a, b) => a - b)[Math.max(0, Math.ceil(l.length * 0.95) - 1)] ?? null, mid = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)] ?? null;
+const free = () => { try { return Number(/(\d+)%\s*$/.exec(execFileSync("memory_pressure", ["-Q"], { encoding: "utf8" }).trim())?.[1] ?? 100); } catch { return 100; } }, sum = (l, k) => l.reduce((n, x) => n + (x[k] ?? 0), 0), mid = middle;
 let code = 1;
 try {
   const now = await versions(), file = `${root}evals/versions.json`, known = existsSync(file) ? load("evals/versions.json") : [], last = known.at(-1), same = last && Object.keys(now).every((k) => last[k] === now[k]);

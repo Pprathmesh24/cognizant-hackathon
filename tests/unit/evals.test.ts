@@ -9,6 +9,8 @@ import { target } from "../../tools/paid.mjs";
 // @ts-expect-error plain JavaScript tool
 import { gate, grade, unsupported, workedOut } from "../../tools/grade.mjs";
 // @ts-expect-error plain JavaScript tool
+import { middle, p95 } from "../../tools/stats.mjs";
+// @ts-expect-error plain JavaScript tool
 import { relay } from "../../tools/relay.mjs";
 // @ts-expect-error plain JavaScript tool
 import { range, steady } from "../../tools/steady.mjs";
@@ -81,6 +83,12 @@ describe("the next paid run, prepared with no call", () => {
     expect(r.message).toMatchObject({ content: "I will look.", tool_calls: [{ id: "t1", function: { name: "look", arguments: '{"a":1}' } }] }); expect(r.finish).toBe("tool_calls"); expect(r.usage).toMatchObject({ prompt_tokens: 9, completion_tokens: 7 }); expect(r.first).not.toBeNull(); expect(lines.length).toBeGreaterThan(4); await expect(relay((await from(list.slice(0, 3))).body)).rejects.toThrow("cut off");
   });
   it("says how steady a model is without pretending to know more than a few tries can show", () => { expect(range(5, 5)).toEqual([0.57, 1]); expect(range(0, 5)![1]).toBeGreaterThan(0.4); const rows = ["a", "a", "b", "b"].map((id, i) => ({ id, ok: i !== 3 })); expect(steady(rows, 2)).toMatchObject({ solved: 3, of: 4, always: ["a"], sometimes: ["b 1 of 2"], never: [] }); });
-  it("names real cases in both new sets, and the fresh ones are nobody else's", () => { const read = (f: string) => JSON.parse(readFileSync(`evals/${f}.json`, "utf8")), old = [...read("cases").cases, ...read("growth").cases].map((x: any) => x.id), h = read("hardest"); expect(h.ids).toHaveLength(12); for (const id of [...h.ids, ...h.reasoning.ids]) { expect(old).toContain(id); expect(h.measured_usd[id][1]).toBeGreaterThanOrEqual(h.measured_usd[id][0]); } const f = read("fresh").cases; expect(f).toHaveLength(24); for (const x of f) expect(old).not.toContain(x.id); });
-  it("keeps the grader that made the first results exactly as it was", () => expect(createHash("sha256").update(readFileSync("evals/graders/grade-v1.mjs")).digest("hex")).toBe("faaa3e9e49434a04bd135f4934519a9e47e99cfa7fbd3427a73becea53d46ca8"));
+  it("names real cases in both new sets, and the fresh ones are nobody else's", () => { const read = (f: string) => JSON.parse(readFileSync(`evals/${f}.json`, "utf8")), old = [...read("cases").cases, ...read("growth").cases].map((x: any) => x.id), h = read("hardest"); expect(h.ids).toHaveLength(12); for (const id of [...h.ids, ...h.reasoning.ids]) { expect(old).toContain(id); expect(h.measured_usd[id][1]).toBeGreaterThanOrEqual(h.measured_usd[id][0]); } for (const set of ["fresh", "unseen"]) { const f = read(set).cases; expect(f).toHaveLength(24); expect(new Set(f.map((x: any) => x.id)).size).toBe(24); for (const x of f) expect(old).not.toContain(x.id); old.push(...f.map((x: any) => x.id)); } });
+  it("keeps the graders that made earlier results exactly as they were", () => { for (const [v, sum] of [[1, "faaa3e9e49434a04bd135f4934519a9e47e99cfa7fbd3427a73becea53d46ca8"], [2, "b1775c2f6c71805208aeebd1d432ff97a7fe9b40ef1d43b87f396d89d4cbd88f"]]) expect(createHash("sha256").update(readFileSync(`evals/graders/grade-v${v}.mjs`)).digest("hex")).toBe(sum); });
+  it("works out a middle and a slowest 5% in the one written way", () => {
+    expect([middle([3, 1, 2]), middle([4, 1, 2, 3]), middle([]), p95([])]).toEqual([2, 2.5, null, null]); expect(p95(Array.from({ length: 20 }, (_, i) => i + 1))).toBe(19); expect(p95(Array.from({ length: 12 }, (_, i) => i + 1))).toBe(12); expect(p95(Array.from({ length: 60 }, (_, i) => 60 - i))).toBe(57); expect(middle([5, null as never, 7])).toBe(6);
+  });
+  it("says how a stream came: in how many pieces, and when the last one did", async () => {
+    const line = (t: string) => new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: t } }] })}\n\n`), r = await relay(new ReadableStream({ async start(c) { c.enqueue(line("a")); await new Promise((d) => setTimeout(d, 60)); c.enqueue(line("b")); c.close(); } })); expect(r).toMatchObject({ pieces: 2, message: { content: "ab" } }); expect(r.last - r.first).toBeGreaterThan(40);
+  });
 });

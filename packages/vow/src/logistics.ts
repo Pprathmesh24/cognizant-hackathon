@@ -1,4 +1,4 @@
-import { canonical } from "../../genesis/src/index.ts";
+import { canonical, type Part, type Standing, standing } from "../../genesis/src/index.ts";
 import type { CoachQuote } from "./coach.ts";
 import type { StayQuote } from "./stay.ts";
 import { clock, type DietTotals, type EventRequest, type Guest, type MealTotals, type Menu, money, type Pickup, type RoomRequest, type TravelRequest } from "./types.ts";
@@ -82,17 +82,22 @@ export function travelRequest(guests: Guest[], profile: WeddingProfile, eventRef
 
 export interface StoredQuote<T> { id: string; status: "quote" | "booked"; code?: string; version: number; validUntil: string; request: unknown; quote: T }
 
-export interface Check { name: string; ok: boolean; detail: string }
+/** `missing`: nobody has been asked yet. That leaves the plan unfinished, but is nothing wrong with the rest. */
+export interface Check { name: string; ok: boolean; detail: string; missing?: true }
+/** Who is covered, counted from the replies. `not_asked` are guests who are coming and did not ask, so a plan that fits says nothing about them. */
+export interface Coverage { what: "rooms" | "pick-ups"; coming: number; asked: number; placed: number; unplaced: number; not_asked: number; unknown: number }
 export interface LogisticsPlan {
   ready: boolean;
   checks: Check[];
   cost: number;
   budget: number;
   assignments: Array<{ guestId: string; room?: string; trip?: string }>;
+  coverage: Coverage[];
+  standing: Standing;
 }
 
 export const same = (a: unknown, b: unknown) => {
-  const strip = (v: any) => { const { version, event_ref, replaces, ...rest } = v ?? {}; return canonical(rest); };
+  const strip = (v: any) => { const { version, event_ref, replaces, prefer, ...rest } = v ?? {}; return canonical(rest); };
   return strip(a) === strip(b);
 };
 
@@ -103,13 +108,13 @@ export function buildPlan(input: { guests: Guest[]; profile: WeddingProfile; eve
   const rooms = roomRequest(guests, profile, input.eventRef, input.version);
   const travel = travelRequest(guests, profile, input.eventRef, input.version);
   const checks: Check[] = [];
-  const add = (name: string, ok: boolean, detail: string) => checks.push({ name, ok, detail });
+  const add = (name: string, ok: boolean, detail: string, missing = false) => checks.push({ name, ok, detail, ...(missing ? { missing: true as const } : {}) });
   const assignments = new Map<string, { guestId: string; room?: string; trip?: string }>();
   const put = (id: string, value: { room?: string; trip?: string }) => assignments.set(id, { guestId: id, ...assignments.get(id), ...value });
   const live = (q: StoredQuote<unknown>) => q.status === "booked" || new Date(q.validUntil) > now;
 
   if (handles.stay && f.need_rooms > 0) {
-    if (!stay) add("Rooms", false, `${f.need_rooms} guests need rooms and there is no quote yet.`);
+    if (!stay) add("Rooms", false, `${f.need_rooms} guests need rooms and there is no quote yet.`, true);
     else if (!same(stay.request, rooms)) add("Rooms", false, "Replies have changed since this room quote. Ask for a new one.");
     else if (!live(stay)) add("Rooms", false, "The room quote has expired.");
     else {
@@ -125,7 +130,7 @@ export function buildPlan(input: { guests: Guest[]; profile: WeddingProfile; eve
   }
   const travellers = f.arrive_air + f.arrive_train;
   if (handles.arrivals && travellers > 0) {
-    if (!coach) add("Pick-ups", false, `${travellers} guests need collecting and there is no quote yet.`);
+    if (!coach) add("Pick-ups", false, `${travellers} guests need collecting and there is no quote yet.`, true);
     else if (!same(coach.request, travel)) add("Pick-ups", false, "Replies have changed since this coach quote. Ask for a new one.");
     else if (!live(coach)) add("Pick-ups", false, "The coach quote has expired.");
     else {
@@ -149,5 +154,15 @@ export function buildPlan(input: { guests: Guest[]; profile: WeddingProfile; eve
   }
   const cost = (handles.stay ? (stay?.quote.total ?? 0) : 0) + (handles.arrivals ? (coach?.quote.total ?? 0) : 0);
   add("Budget", cost <= profile.travelBudget, `${money(cost)} of the ${money(profile.travelBudget)} set aside.`);
-  return { ready: checks.every((c) => c.ok), checks, cost, budget: profile.travelBudget, assignments: [...assignments.values()] };
+  const placed = (k: "room" | "trip") => [...assignments.values()].filter((a) => a[k]).length, untimed = coming(guests).filter((g) => placeOf(g) && g.readyAt === null).length;
+  const cover = (what: Coverage["what"], asked: number, n: number, unknown = 0): Coverage => ({ what, coming: f.confirmed, asked, placed: n, unplaced: Math.max(0, asked - n), not_asked: f.confirmed - asked, unknown });
+  const coverage = [...(handles.stay ? [cover("rooms", f.need_rooms, placed("room"))] : []), ...(handles.arrivals ? [cover("pick-ups", travellers, placed("trip"), untimed)] : [])];
+  // A plan that adds up is still only an offer until the businesses have been booked.
+  const parts: Part[] = coverage.filter((c) => c.asked > 0).map((c) => { const q = c.what === "rooms" ? stay : coach, wrong = checks.filter((x) => !x.ok && !x.missing && (c.what === "rooms" ? /^Room/ : /^(?:Pick|Seat|Step|Arrival)/).test(x.name))[0]; return { what: c.what, wanted: c.asked, done: q?.status === "booked" && !wrong ? c.placed : 0, ready: q?.status === "quote" && !wrong ? c.placed : 0, unclear: c.unknown, failed: wrong ? c.asked : 0, ...(wrong ? { why: wrong.detail } : c.unknown ? { why: `${c.unknown} travellers gave no time` } : {}) }; });
+  if (cost > profile.travelBudget) parts.push({ what: "budget", wanted: 1, done: 0, failed: 1, why: `${money(cost - profile.travelBudget)} over what was set aside` });
+  return { ready: checks.every((c) => c.ok), checks, cost, budget: profile.travelBudget, assignments: [...assignments.values()], coverage, standing: standing(parts) };
 }
+
+/** Coverage in words. It always names who did not ask, because "every guest who asked has a room" is easily read as "every guest has a room". */
+export const coverageLines = (c: Coverage[]) => c.map((x) => `${x.what}: ${x.coming} are coming. ${x.asked} asked, ${x.placed} of them have a place in this plan${x.unplaced ? `, ${x.unplaced} do not` : ""}. ${x.not_asked} did not ask${x.what === "rooms" ? " for a room, and nothing says where they will sleep" : " to be collected"}.${x.unknown ? ` ${x.unknown} gave no time.` : ""}`);
+export const standingWords = (s: Standing) => ({ outcome: s.outcome.replaceAll("_", " "), ...(s.finished.length ? { finished: s.finished } : {}), ...(s.open.length ? { not_finished: s.open.map((o) => `${o.what}: ${o.left} of ${o.of}, ${o.because}`) } : {}) });

@@ -1,6 +1,7 @@
 import { costOf, type Price } from "./allowance.ts";
 import { fitContext } from "./context.ts";
 import { explain, type Failure, failure, ModelFailure, passing } from "./failures.ts";
+import type { Handover } from "./handover.ts";
 import { providerFetch } from "./providers.ts";
 
 /**
@@ -126,10 +127,10 @@ const rest = (ms: number, signal?: AbortSignal) => new Promise<void>((done, no) 
  * The same model client, inside a budget. `must` names the one tool a reply has to fill in when an agent
  * draft is due: its arguments are the draft, as JSON, and any other words are dropped.
  */
-export function withBudget<C extends Client>(client: C, workflow: Workflow, kind: (r: ModelRequest) => TaskKind, must: (r: ModelRequest) => string | null = () => null, live: Live = {}): C {
+export function withBudget<C extends Client>(client: C, workflow: Workflow, kind: (r: ModelRequest) => TaskKind, must: (r: ModelRequest) => string | null = () => null, live: Live = {}, handover: Handover | null = null): C {
   let field = "max_tokens";
-  const chat = async (r: ModelRequest): Promise<ModelReply> => {
-    const task = kind(r), due = must(r); let force = due, note: string | null = null, tries = 0, adjusted = 0, sent = 0, share = 1;
+  const chat = async (given: ModelRequest): Promise<ModelReply> => {
+    const r = handover ? { ...given, ...handover.view(given.messages, given.tools) } : given, task = kind(r), due = must(r); let force = due, note: string | null = null, tries = 0, adjusted = 0, sent = 0, share = 1;
     const fail = (f: Failure, cause?: unknown): never => { workflow.failure ??= f; throw new ModelFailure(f, cause); };
     for (;;) {
       // Room is made only for this step's own limit. When the whole request runs out, it stops and says so.
@@ -157,7 +158,7 @@ export function withBudget<C extends Client>(client: C, workflow: Workflow, kind
       if (reply.finishReason === "content_filter" && !reply.content.trim()) fail(failure("declined"));
       const bad = unusable(reply, due);
       if (!bad) for (const t of reply.toolCalls) workflow.again(String(r.messages[0]?.content ?? "").slice(0, 200), t.function.name, t.function.arguments);
-      if (!bad) return due ? { ...reply, content: "" } : (reply.finishReason === "length" || reply.finishReason === null) && reply.content ? { ...reply, content: `${reply.content.trimEnd()}… (This answer was cut short.)` } : reply;
+      if (!bad) return due ? { ...reply, content: "" } : (reply.finishReason === "length" || reply.finishReason === null) && reply.content ? { ...reply, content: `${reply.content.trimEnd()}… (This answer was cut short.)` } : handover ? handover.send(reply, given.messages, given.tools) : reply;
       if (tries++ >= workflow.budgets.retries) workflow.stop(`${task === "draft" ? "The draft" : "A step"} ${bad}${tries > 1 ? `, ${tries} times` : ""}. It was not used.`);
       workflow.retries++; note = `Your last reply ${bad}. Send only the tool call, complete and shorter, with arguments that are one JSON object. No Markdown and no explanation.`;
     }

@@ -77,7 +77,9 @@ export async function savePreference(w: Wedding, actor: Actor, body: Record<stri
     ...(replaces ? [w.db.prepare("UPDATE preferences SET status = 'superseded', replaced_by = ?3 WHERE tenant_id = ?1 AND id = ?2 AND status = 'current' AND EXISTS (SELECT 1 FROM preferences WHERE tenant_id = ?1 AND id = ?3)", replaces, id)] : []),
   ]);
   if (!added!.meta.changes) throw new Refusal("That preference could not be saved. Look at the list again.", 409);
-  return { ok: true, saved: true, id }; // The words are not repeated here, so no second copy of them is kept.
+  // A wish never replaces another by itself, and never anything that was agreed. Both are said, so the assistant can ask instead of guessing.
+  const others = await w.db.all<{ id: string; statement: string }>("SELECT id, statement FROM preferences WHERE tenant_id = ?1 AND topic = ?2 AND status = 'current' AND id <> ?3 ORDER BY at DESC LIMIT 4", topic, id);
+  return { ok: true, saved: true, id, changed_nothing_else: "No booking, offer, reply, detail or budget was changed by this.", ...(others.length ? { also_remembered_about_this: others, note: "These still hold. If one of them contradicts the new one, ask which is right." } : {}) };
 }
 
 /** Forgets the words, not just the listing: the preference and every earlier version of it, or the past of one detail. */

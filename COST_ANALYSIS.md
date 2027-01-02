@@ -32,24 +32,24 @@ Target: **$0 actual charges.** Budgets on AWS only notify, and late; they do not
 
 ## Measured model use
 
-31 December 2026, 23:36 UTC, five runs of each, **with the scripted fixture**. Tokens are estimated at 4 characters each. Real token counts, from a real local model, are in [TESTING.md](TESTING.md#a-real-local-model).
+2 January 2027, five runs of each, **with the scripted fixture**. Tokens are estimated at 4 characters each. Real token counts, from a real local model, are in [TESTING.md](TESTING.md#a-real-local-model).
 
 | Flow | Model calls | Input tokens (est.) | Consent questions |
 | --- | --- | --- | --- |
 | A guest asks when to arrive | **0** (was 2) | **0** (was 5,200) | 0 |
-| Wedding asks the caterer for a quote | 6 | 14,900 | 2 |
-| Draft a helper | 5 | 10,200 | 0, then the couple's own approval |
-| Quote and allocate rooms and travel | **10** (was 20) | 16,500 | 3 |
-| Caterer reads new totals and requotes | 5 | 7,800 | 2 |
-| Something it cannot do | 2 | 5,500 | 0 |
+| Wedding asks the caterer for a quote | 6 | 17,800 | 2 |
+| Draft a helper | 5 | 11,900 | 0, then the couple's own approval |
+| Quote and allocate rooms and travel | **10** (was 20) | 21,500 | 3 |
+| Caterer reads new totals and requotes | 5 | 8,400 | 2 |
+| Something it cannot do | 2 | 6,700 | 0 |
 | 188 replies arrive; a business changes something; scheduled checks | **0** | 0 | 0 |
-| **All** | **28** | **54,900** | |
+| **All** | **28** | **66,300** | |
 
-Agent instructions grew by about 6% because the coordinator now looks for existing help first.
+Reading grew by a fifth on 2 January, from 54,900, because [conditions and missing facts now travel](docs/HARNESS.md#before-and-after). Most of it is fixed text, which a provider keeps at a small part of the price.
 
 | Model on OpenRouter | Input / output per million | All flows once, assuming 150 output tokens a call |
 | --- | --- | --- |
-| `qwen/qwen3.8-flash` | $0.15 / $0.47 | ~$0.011 |
+| `qwen/qwen3.8-flash` | $0.15 / $0.47 | ~$0.012 |
 | `google/gemini-2.5-flash-lite` | $0.10 / $0.40 | ~$0.008 |
 | `deepseek/deepseek-v4.1-flash` | $0.05 / $0.24 | ~$0.004 |
 

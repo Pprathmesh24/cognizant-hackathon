@@ -283,6 +283,18 @@ flowchart LR
 - Nothing from a tool, a receipt or another site goes in. A pasted text cannot forge a line. The note says that none of it approves an action, and the server checks approvals anyway.
 - **Limits.** A need in unusual words can be missed. In a very long message about many needs, the later ones win.
 
+### Between assistants
+
+Added on 2 January; [how and why](docs/HARNESS.md). The official runtime carries one text between assistants. We fill it from a short form, so that conditions are not lost:
+
+- **On the same site,** what the form leaves out is added in the person's own words.
+- **To another site,** only what the form says goes, after the person has seen it. Our assistant is told what was not passed on.
+- **Receipts** tell a closed window from an unknown result. **How things stand** is worked out from records: complete, partly done, waiting for a yes, waiting for information, failed or unknown.
+- **Under each answer** the page writes what really happened, and corrects an answer that claims more.
+- **Progress** shows only steps that are going on.
+
+This is ours, not part of the specification. A site without it still gets plain text and can answer.
+
 ### When a model call fails
 
 [failures.ts](packages/genesis/src/failures.ts) sorts every error into one of these. The provider's own text goes only to the trace.
@@ -428,7 +440,8 @@ flowchart LR
 - Outside MCP services that need sign-in are refused for now.
 - The newest context rules held up [with a real model](docs/EVALUATION_ROUND_2.md#did-the-memory-work-hold-up). Retries and failure messages have met only scripts, because no real call failed.
 - Words appear as they arrive, but with a real model that was only about 0.2 s before the end.
-- The assistant cannot see that only one offer is open, how far a hotel is, or how many coming guests a rooms plan leaves out. [Planned mends](docs/EVALUATION_ROUND_2.md#what-to-mend-first).
+- The new handovers, and the facts added to our tools, have met only scripts. Whether Sonnet does better with them [is not measured](docs/HARNESS.md#proven-and-only-hoped).
+- Long messages are searched for what matters by a list of English words. So is an answer that claims too much.
 - Juniper's own page shows the official runtime's messages, because it shares no code with us.
 - Memory is looked up by shared words. A question in other words than the record can miss it.
 - The circuit breaker covers outside MCP services. Agentic partner sites are called from the browser, where the runtime's own time limits apply.

@@ -41,10 +41,12 @@
 | Tokens read, all / for each run | 1,350,063 / 56,252 | 2,229,521 / 37,158 | 354,763 / 29,563 |
 | of which from the cache / not | 1,065,348 / 284,715 | 1,740,174 / 489,347 | 256,919 / 97,844 |
 | Tokens written, all / for each run | 24,100 / 1,004 | 109,016 / 1,816 | 35,248 / 2,937 |
-| Time for a message, middle / slowest 5% | 5.2 s / 16 s | 6.3 s / 34 s | 28.3 s / 41.6 s |
-| First words, middle / slowest 5% | 3.8 s / 11.1 s | 6.1 s / 33.8 s | 11.3 s / 33.9 s |
+| Time for a message, middle / slowest 5% | 4.9 s / 16 s | 6.2 s / 34 s | **20.6 s / 46.8 s** |
+| First words, middle / slowest 5% | 3.7 s / 11.1 s | 6 s / 33.8 s | 11.3 s / **41.4 s** |
 | Cost | $1.06 | $2.49 | $1.25 |
 | Cost of each success, strict | $0.056 | $0.048 | $0.125 |
+
+**Corrected on 2 January.** The times for Opus were published as 28.3 and 41.6 s, and its slowest first words as 33.9 s. A script written by hand for this page took the value one place too low for the slowest 5%, and the upper of two middle values instead of their mean. The raw measurements were right. Every time here and in round 1 was worked out again from them: seven figures in these two rows changed, and none in round 1. [How we work them out](HARNESS.md#how-times-are-worked-out).
 
 The columns hold different cases, so **they do not compare the models**. [The matched cases](#sonnet-and-opus-on-the-same-four-cases) do.
 
@@ -88,7 +90,7 @@ Five of five still allows a true rate as low as 57%.
 | Opus: dinner not booked | Said so | **The grading** missed "can't confirm". The answer also left a needless doubt, [see below](#what-to-mend-first) |
 | Opus: beds for everybody | Two right sums in several steps | **The grading** allows one step, a known limit |
 
-**The rules were not changed after this.** They should get a version 3, with new examples, before another round.
+**The rules were not changed after this,** and the figures above stay as they were graded. Version 3 was written on 2 January. On the very same answers it gives 22 of 24, 54 of 60 and 11 of 12. No answer that passed before fails now.
 
 ## Did the memory work hold up?
 
@@ -140,7 +142,7 @@ Over all four: Sonnet $0.048 a run, Opus $0.104, which is 2.2 times as much.
 
 ## What to mend first
 
-These are engineering, and a dearer model only hides them. **None is built yet.**
+These are engineering, and a dearer model only hides them. **1 to 4 and 6 were built on 2 January,** with more that we found on the way: [the harness](HARNESS.md). Whether a real model now does better has not been measured.
 
 | | Gap | Mend | Kind |
 | --- | --- | --- | --- |
@@ -173,7 +175,4 @@ Nothing was cut short and no message ran out of room. Our count of 3 characters 
 
 ## Recommended next
 
-1. Agree on the mends above, then build 1 to 4. They are free to test.
-2. Grading version 3, and a new set of fresh cases.
-3. Then run `contradict-rooms` and `cancel-booking` again, five times with each model. Expected about $1.30.
-4. Decide on Opus from that.
+The mends, the grading and a new set of cases are done. The next comparison is in [the harness report](HARNESS.md#the-next-paid-comparison-ready-and-not-approved).

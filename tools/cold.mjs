@@ -4,6 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { startStack } from "./stack.mjs";
+import { middle } from "./stats.mjs";
 
 const root = new URL("../", import.meta.url).pathname, starts = Number(process.argv[2] ?? 5), seen = new Map();
 const { Client, VOW } = await import("../tests/api/helpers.ts");
@@ -43,7 +44,7 @@ for (let n = 0; n < starts; n++) {
   } finally { stop(); await new Promise((r) => setTimeout(r, 800)); }
 }
 clearTimeout(late);
-const middle = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)], round = (x) => Math.round(x * 10) / 10;
+const round = (x) => Math.round(x * 10) / 10;
 const rows = [...seen].map(([request, l]) => ({ request, starts, middle_ms: round(middle(l)), worst_ms: round(Math.max(...l)) }));
 mkdirSync(`${root}reports`, { recursive: true }); writeFileSync(`${root}reports/cold.json`, JSON.stringify({ at: new Date().toISOString(), where: "this computer's profiler", rows }, null, 2));
 console.table(rows);

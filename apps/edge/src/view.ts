@@ -1,7 +1,8 @@
 import { allowanceView } from "./allowance.ts";
 import type { Blueprint } from "../../../packages/genesis/src/index.ts";
-import { dietTotals } from "../../../packages/vow/src/logistics.ts";
+import { coverageLines, dietTotals, standingWords } from "../../../packages/vow/src/logistics.ts";
 import { describePhotos } from "../../../packages/vow/src/photography.ts";
+import { milesTo } from "../../../packages/vow/src/stay.ts";
 import { clock, money } from "../../../packages/vow/src/types.ts";
 import { describeVenue } from "../../../packages/vow/src/venue.ts";
 import { type Actor, originOf } from "./env.ts";
@@ -76,8 +77,8 @@ export async function viewState(w: Wedding, actor: Actor, operator: boolean) {
   const [facts, card, states, plan, answers] = [await w.facts(), await w.card(), await w.suggestions(), await w.plan(), await w.answers()];
   const settled = [...states.values()].map((s) => ({ key: s.key, state: s.state, owner: s.owner, snoozeUntil: s.snoozeUntil }));
   const logistics = {
-    facts, plan: { ready: plan.ready, checks: plan.checks, cost: money(plan.cost), budget: money(plan.budget), allocated: (await w.guestRows()).filter((g) => g.room || g.trip).length },
-    stay: answers.stay && { id: answers.stay.id, status: answers.stay.status, code: answers.stay.code, total: money(answers.stay.total), lines: answers.stay.quote.lines.map((l) => ({ hotel: l.hotel, kind: l.kind.replace("_", "-"), rooms: l.rooms })) },
+    facts, plan: { ready: plan.ready, checks: plan.checks, covered: coverageLines(plan.coverage), standing: standingWords(plan.standing), cost: money(plan.cost), budget: money(plan.budget), allocated: (await w.guestRows()).filter((g) => g.room || g.trip).length },
+    stay: answers.stay && { id: answers.stay.id, status: answers.stay.status, code: answers.stay.code, total: money(answers.stay.total), lines: answers.stay.quote.lines.map((l) => ({ hotel: l.hotel, kind: l.kind.replace("_", "-"), rooms: l.rooms, miles: milesTo(l) })) },
     coach: answers.coach && { id: answers.coach.id, status: answers.coach.status, code: answers.coach.code, total: money(answers.coach.total), trips: answers.coach.quote.trips.map((t) => ({ id: t.id, from: t.from, leaves: clock(t.departs), arrives: clock(t.arrives), passengers: t.passengers, stepFree: t.step_free, vehicles: t.vehicles.map((v) => v.name) })) },
   };
   if (actor.role === "delegate") {

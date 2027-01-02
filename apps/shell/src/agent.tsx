@@ -1,6 +1,9 @@
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { priceOf } from "../../../packages/genesis/src/providers.ts";
 import { type Budgets, withBudget, Workflow } from "../../../packages/genesis/src/budget.ts";
+import { type Handed, Handover } from "../../../packages/genesis/src/handover.ts";
+import { claimsMore, type Entry, Ledger, type Outcome } from "../../../packages/genesis/src/outcome.ts";
+import { Progress } from "../../../packages/genesis/src/progress.ts";
 import { foldTurns } from "../../../packages/genesis/src/context.ts";
 import { explain } from "../../../packages/genesis/src/failures.ts";
 import { understand } from "../../../packages/vow/src/answers.ts";
@@ -9,13 +12,13 @@ import { Dialog } from "./parts.tsx";
 import { Settings } from "./settings.tsx";
 import { visit } from "./visit.ts";
 
-export interface Turn { who: "you" | "agent" | "problem"; text: string; ms?: number; path?: string[]; /** Answered from the details, with no model. */ asked?: string; /** The message that failed, to send again. */ again?: string }
+export interface Turn { who: "you" | "agent" | "problem"; text: string; ms?: number; path?: string[]; /** Answered from the details, with no model. */ asked?: string; /** The message that failed, to send again. */ again?: string; /** What really happened, from the receipts. Never the assistant's words. */ record?: string[] }
 interface Consent { kind: "consent"; label: string; host: string; request: string; attached: Record<string, any>; done: (a: string) => void }
 /** One write waiting for a person. `sly` is what the agents would send with it; the server picks out what the action may read. */
 interface Confirm { kind: "confirm"; action: string; args: any; final: boolean; shown: { ok: true; title: string; lines: string[]; approval: string } | { ok: false; reason: string }; done: (a: Answer) => void }
 type Answer = { approval?: string; reason?: string };
 interface Window_ { kind: "window"; label: string; host: string; url: string; opened: (w: Window) => void; stop: () => void }
-interface Agent { turns: Turn[]; busy: boolean; open: boolean; setOpen: (o: boolean) => void; send: (text: string, model?: boolean) => Promise<void>; /** Sends the failed message again. */ retry: () => void; /** What is known so far: the words that have arrived, and what is being done. */ live: { words: string; doing: string }; model: string; events: any[]; spent: (ReturnType<Workflow["report"]> & { first_words_ms: number | null; answer_began_ms: number | null; whole_ms: number | null }) | null; ready: boolean; restart: () => void }
+interface Agent { turns: Turn[]; busy: boolean; open: boolean; setOpen: (o: boolean) => void; send: (text: string, model?: boolean) => Promise<void>; /** Sends the failed message again. */ retry: () => void; /** What is known so far: the words that have arrived, and what is being done. */ live: { words: string; doing: string }; /** A question is open, so the work waits for the person. */ asking: boolean; model: string; events: any[]; spent: (ReturnType<Workflow["report"]> & { outcome: Outcome | null; handovers: Handed[];  first_words_ms: number | null; answer_began_ms: number | null; whole_ms: number | null }) | null; ready: boolean; restart: () => void }
 
 const Ctx = createContext<Agent>(null as never);
 export const useAgent = () => useContext(Ctx);
@@ -49,9 +52,12 @@ export function AgentProvider({ version, eventRef, budgets, paid, details, child
   const turn = useRef<any>(null);
   /** One budget for each message. Its helpers, retries and every partner's agents share it. */
   const flow = useRef<Workflow | null>(null);
+  /** What one assistant passed on to another in this message, and what came of every action. Both are kept by fixed code. */
+  const ledger = useRef(new Ledger()), handover = useRef(new Handover());
   /** The price of the visitor's own model, when it is a published one. */
   const ceiling = useRef<{ price: ReturnType<typeof priceOf>; usd: number }>({ price: null, usd: MOST_USD });
   const [spent, setSpent] = useState<Agent["spent"]>(null);
+  const effects = useRef<(tool: string) => string | undefined>(() => undefined);
   const limits = useRef(budgets), [live, setLive] = useState({ words: "", doing: "" });
   /** When the person pressed Send, and when the first words of any kind and of the answer itself came up. */
   const clock = useRef({ from: 0, first: 0, answer: 0 });
@@ -70,7 +76,8 @@ export function AgentProvider({ version, eventRef, budgets, paid, details, child
       limits.current = saved.key ? budgets : paid ?? budgets;
       ceiling.current = { price: saved.key ? priceOf(saved.router, saved.model) : null, usd: MOST_USD };
       const next = new Engine({ originUrl: location.origin, trace: new TraceBus(), byokKey: saved.key, routerOverride: saved.router, modelOverride: saved.model });
-      next.trace.addEventListener("event", (ev: any) => { const x = ev.detail; if (x.kind === "remote_call" && x.phase === "start") setLive((l) => ({ ...l, doing: `Asking ${String(x.brand || x.network).slice(0, 60)}` })); else if (x.kind === "remote_call" && x.phase === "end") setLive((l) => ({ ...l, doing: "" })); });
+      const progress = new Progress(location.host); next.trace.addEventListener("event", (ev: any) => { const text = progress.take(ev.detail); if (text !== null) setLive((l) => ({ ...l, doing: text })); });
+      effects.current = (tool) => { const name = tool.replace(/^website_/, ""); return tool === name ? undefined : [...next.actions.entries.values()].find((e: any) => e.name === name)?.effect; };
       next.onConsent = (info: any) => new Promise((done) => { const q: Consent = { kind: "consent", label: info.peerLabel, host: info.peerOrigin, request: info.requestText, attached: { ...attached.current }, done: (a) => { drop(q); done(a); } }; put(q); });
       // The server's own account of a write comes first. An ordinary write that it refuses goes back to the assistant and nobody is asked.
       // Anything irreversible is always put to a person, as the specification requires (section 3.1), even when it cannot go ahead.
@@ -97,7 +104,7 @@ export function AgentProvider({ version, eventRef, budgets, paid, details, child
       next._makeCtx = (o: any) => {
         if (o?.composition) turn.current = o.composition;
         const front = o.isTop ? String(o.network.getAgentSpec(o.network.findFrontMan())?.instructions ?? "").trim() : "";
-        return make({ ...o, llm: withBudget(o.llm, (flow.current ??= new Workflow(limits.current, ceiling.current)), (r) => !o.isTop ? "partner" : r.tools?.some((t) => /^website_propose_(capability|service_helper)$/.test(t.function.name)) ? "draft" : front && String(r.messages[0]?.content).startsWith(front) ? "chat" : "tool", (r) => (o.isTop ? draftDue(r.messages) : null), working.current) });
+        return make({ ...o, llm: withBudget(o.llm, (flow.current ??= new Workflow(limits.current, ceiling.current)), (r) => !o.isTop ? "partner" : r.tools?.some((t) => /^website_propose_(capability|service_helper)$/.test(t.function.name)) ? "draft" : front && String(r.messages[0]?.content).startsWith(front) ? "chat" : "tool", (r) => (o.isTop ? draftDue(r.messages) : null), working.current, handover.current) });
       };
       approve.current = ({ definition, args, sly, signal, resolve }) => {
         const key = JSON.stringify([definition.name, args]), before = answered.current.get(key);
@@ -168,7 +175,7 @@ export function AgentProvider({ version, eventRef, budgets, paid, details, child
     const e = engine.current;
     if (!e) { failed.current = { text, at: -2, clean: true }; setTurns((t) => [...t, { who: "problem", text: "The assistant has not started, so this was not sent. Check your connection, then try again.", again: text }]); setSetup((n) => n + 1); return setBusy(false); }
     // A page that now has other limits, such as an allowance that began or ended, uses them from this message on.
-    const budget = (flow.current = new Workflow(limits.current, ceiling.current));
+    const budget = (flow.current = new Workflow(limits.current, ceiling.current)), book = (ledger.current = new Ledger()); handover.current = new Handover(book, (t) => effects.current(t));
     // If nothing came of the first try, the assistant need not read about it. Otherwise it must know what is already done.
     if (again && failed.current?.clean && e.history.length === failed.current.at + 2) e.history = e.history.slice(0, failed.current.at); failed.current = null;
     e.history = foldTurns(e.history, limits.current.tasks.chat.input);
@@ -176,7 +183,7 @@ export function AgentProvider({ version, eventRef, budgets, paid, details, child
     try {
       const result = await e.runTurn(text, { slyData: { event_ref: eventRef } });
       const path = [...new Set(e.trace.events.slice(from).filter((x: any) => x.kind === "agent" && x.phase === "end").map((x: any) => String(x.agent ?? x.name)))] as string[];
-      setTurns((t) => [...t, { who: "agent", text: result.text, ms: performance.now() - started, path }, ...(budget.stopped || budget.failure ? [{ who: "problem" as const, text: `One step did not finish: ${budget.stopped ?? budget.failure!.what} That step saved nothing.` }] : [])]);
+      setTurns((t) => [...t, { who: "agent", text: result.text, ms: performance.now() - started, path, record: recordOf(book, result.text, agreed.current) }, ...(budget.stopped || budget.failure ? [{ who: "problem" as const, text: `One step did not finish: ${budget.stopped ?? budget.failure!.what} That step saved nothing.` }] : [])]);
     } catch (error) {
       const f = budget.stopped ? { what: `I had to stop. ${budget.stopped}`, todo: "Nothing more was done." } : explain(error), done = [...new Set(did.current)];
       const so = done.length ? `Already done, and it stays: ${done.join("; ")}.` : "Nothing was changed or booked.";
@@ -185,7 +192,7 @@ export function AgentProvider({ version, eventRef, budgets, paid, details, child
       e.history.push({ role: "user", content: text }, { role: "assistant", content: done.length ? `(This message was not finished. Already done, and not to be done again: ${done.join("; ")}. Look up how things stand before going on.)` : "(This message was not finished. Nothing was changed.)" });
       setTurns((t) => [...t, { who: "problem", text: [f.what, so, f.todo].filter(Boolean).join(" "), again: text }]);
     }
-    const c = clock.current, after = (t: number) => (t ? Math.round(t - c.from) : null), report = { ...budget.report(), first_words_ms: after(c.first), answer_began_ms: after(c.answer), whole_ms: after(performance.now()) };
+    const c = clock.current, after = (t: number) => (t ? Math.round(t - c.from) : null), report = { ...budget.report(), outcome: book.outcome(), handovers: handover.current.log, first_words_ms: after(c.first), answer_began_ms: after(c.answer), whole_ms: after(performance.now()) };
     setSpent(report); if ((window as any).__vow) (window as any).__vow.spent = report; setLive({ words: "", doing: "" });
     setEvents(e.trace.events.slice(from));
     setBusy(false);
@@ -194,7 +201,7 @@ export function AgentProvider({ version, eventRef, budgets, paid, details, child
   const retry = () => { const f = failed.current; if (f && !busy) void send(f.text, true, true); };
 
   return (
-    <Ctx.Provider value={{ turns, busy, open, setOpen, send, retry, live, model, events, spent, ready: !!model, restart: () => setSetup((n) => n + 1) }}>
+    <Ctx.Provider value={{ turns, busy, open, setOpen, send, retry, live, asking: !!ask, model, events, spent, ready: !!model, restart: () => setSetup((n) => n + 1) }}>
       {children}
       {ask?.kind === "consent" && (
         <Dialog title={`Contact ${ask.label}?`} onClose={() => ask.done("decline")}>
@@ -211,6 +218,14 @@ export function AgentProvider({ version, eventRef, budgets, paid, details, child
       {ask?.kind === "confirm" && <Review key={ask.action + JSON.stringify(ask.args)} ask={ask} />}
     </Ctx.Provider>
   );
+}
+
+const STATE: Record<Entry["state"], string> = { done: "Done", waiting: "Waiting for your yes", refused: "Not done", declined: "Not done, as you chose", not_started: "Not done, because the window was closed before anything was sent", unknown: "Not certain. Check before asking again", failed: "Not done", answered: "Answered" };
+/** One line for each thing this message tried to change, and a plain correction when the assistant claims more than happened. */
+function recordOf(book: Ledger, answer: string, agreed: Map<string, string>): string[] {
+  const title = (tool: string) => { const name = tool.replace(/^website_/, ""); return agreed.get(name)?.replace(/\?$/, "") ?? name.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase()); };
+  const lines = book.entries().filter((e) => e.state !== "answered").map((e) => `${STATE[e.state]}: ${e.kind === "partner" ? `asking ${title(e.tool)}` : title(e.tool)}${e.why ? `. ${e.why}` : ""}`);
+  return [...new Set(claimsMore(answer, book) ? [...lines, "Nothing was booked, saved or changed in this message."] : lines)];
 }
 
 /** Shows the server's own account of a write. Only that account can be approved. */
@@ -249,7 +264,7 @@ function Attached({ value }: { value: Record<string, any> }) {
   const m = value.meal_request, r = value.room_request, t = value.travel_request, e = value.event_request;
   if (m) lines.push(`${m.confirmed_meals} meals: ${Object.entries(m.by_menu).map(([k, n]) => `${n} ${k}`).join(", ")}`, ...(Object.keys(m.by_diet ?? {}).length ? [`Dietary needs, as counts: ${Object.entries(m.by_diet).map(([k, n]) => `${n} ${k.replaceAll("_", " ")}`).join(", ")}`] : []), ...(m.extras?.length ? [`Extras: ${m.extras.join(", ").replaceAll("_", " ")}`] : []));
   if (e) lines.push(`Your day: ${e.date}, ${e.guests} guests, ${clock(e.starts)} to ${clock(e.ends)}`);
-  if (r) lines.push(`Rooms for ${r.guests} guests: ${[many(r.doubles, "double"), many(r.singles, "single"), `${r.step_free} step-free`].join(", ")}, ${many(r.nights, "night")} from ${r.check_in}`);
+  if (r) lines.push(`Rooms for ${r.guests} guests: ${[many(r.doubles, "double"), many(r.singles, "single"), `${r.step_free} step-free`].join(", ")}, ${many(r.nights, "night")} from ${r.check_in}${r.prefer === "nearest" ? ", as near as possible" : ""}`);
   if (t) lines.push(`${t.pickups.reduce((n: number, p: any) => n + p.passengers, 0)} passengers at ${t.pickups.length} pick-up times, ${t.pickups.reduce((n: number, p: any) => n + p.step_free, 0)} step-free`);
   return lines.length ? <div className="attached"><p>Can be sent privately with it, as counts only:</p><ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul><p>No names, contact details or notes.</p></div> : <p className="muted">Nothing else is sent with it.</p>;
 }
@@ -270,8 +285,8 @@ export function Assistant({ name, samples }: { name: string; samples: string[] }
       <p className="model-note">{a.model === "scripted-fixture" ? "Replies here come from a scripted test fixture, not an AI model." : a.model ? `Model: ${a.model}` : "Starting…"}</p>
       <div className="turns" role="log">
         {a.turns.length === 0 && <div className="samples">{samples.map((s) => <button key={s} onClick={() => void a.send(s)}>{s}</button>)}</div>}
-        {a.turns.map((t, i) => <div key={i} className={`turn ${t.who}`}><p>{t.text}</p>{t.path && t.path.length > 0 && <small>{t.path.map((p) => p.replaceAll("_", " ")).join(", ")} in {(t.ms! / 1000).toFixed(1)} s</small>}{t.asked && <small>From the wedding details. No model was used. {i === a.turns.length - 1 && !a.busy && <button className="link" onClick={() => void a.send(t.asked!, true)}>Ask the assistant instead</button>}</small>}{t.again && i === a.turns.length - 1 && !a.busy && <button className="link" onClick={a.retry}>Try again</button>}</div>)}
-        {a.busy && <div className="turn agent">{/* Shown as it arrives, and read out once, when it is whole. */}{a.live.words.trim() && <div className="arriving" aria-hidden="true">{a.live.words}</div>}<p className="working">{a.live.doing || "Working on it"}</p></div>}
+        {a.turns.map((t, i) => <div key={i} className={`turn ${t.who}`}><p>{t.text}</p>{t.record && t.record.length > 0 && <ul className="record" aria-label="What really happened">{t.record.map((l) => <li key={l}>{l}</li>)}</ul>}{t.path && t.path.length > 0 && <small>{t.path.map((p) => p.replaceAll("_", " ")).join(", ")} in {(t.ms! / 1000).toFixed(1)} s</small>}{t.asked && <small>From the wedding details. No model was used. {i === a.turns.length - 1 && !a.busy && <button className="link" onClick={() => void a.send(t.asked!, true)}>Ask the assistant instead</button>}</small>}{t.again && i === a.turns.length - 1 && !a.busy && <button className="link" onClick={a.retry}>Try again</button>}</div>)}
+        {a.busy && <div className="turn agent">{/* Shown as it arrives, and read out once, when it is whole. */}{a.live.words.trim() && <div className="arriving" aria-hidden="true">{a.live.words}</div>}<p className="working">{a.asking ? "Waiting for your answer" : a.live.doing || "Working on it"}</p></div>}
         <div ref={end} />
       </div>
       <form onSubmit={submit}>

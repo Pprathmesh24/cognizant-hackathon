@@ -4,11 +4,11 @@ import { type CoachQuote } from "../../../packages/vow/src/coach.ts";
 import { currentCard, groundTruth, HOST_RULES, ruleDraft, RULES } from "../../../packages/vow/src/expansion.ts";
 import { type AnswerKind, checkup, KIND_NAMES } from "../../../packages/vow/src/checkup.ts";
 import { dinnerAt } from "../../../packages/vow/src/changes.ts";
-import { buildPlan, dietTotals, eventRequest, type Facts, facts, mealTotals, roomRequest, type StoredQuote, travelRequest } from "../../../packages/vow/src/logistics.ts";
+import { buildPlan, coverageLines, dietTotals, eventRequest, type Facts, facts, mealTotals, roomRequest, standingWords, type StoredQuote, travelRequest } from "../../../packages/vow/src/logistics.ts";
 import type { PhotoQuote } from "../../../packages/vow/src/photography.ts";
 import { defaultProfile, type WeddingProfile } from "../../../packages/vow/src/seed.ts";
 import { type Connected, type Links, PARTNERS, serviceSite, weddingSite } from "../../../packages/vow/src/sites.ts";
-import type { StayQuote } from "../../../packages/vow/src/stay.ts";
+import { distances, type StayQuote } from "../../../packages/vow/src/stay.ts";
 import { clock, type Guest, money, type Result } from "../../../packages/vow/src/types.ts";
 import type { VenueQuote } from "../../../packages/vow/src/venue.ts";
 import type { TenantDb } from "./db.ts";
@@ -18,7 +18,7 @@ import { clientCode } from "./keys.ts";
 import { anyPass, getPickupSheet, reportPickup, reviewPickup } from "./passes.ts";
 import { draftService, servicesView } from "./services.ts";
 import { toDecide } from "./watch.ts";
-import { saveTasting } from "./workspace.ts";
+import { saveTasting, tastingRow } from "./workspace.ts";
 import { type Actor, type Env, originOf, Refusal } from "./env.ts";
 import { madeUp, pickLabel, settle } from "./addresses.ts";
 
@@ -166,14 +166,18 @@ export interface Call { w: Wedding; actor: Actor; args: Record<string, any>; sly
 const only = (call: Call, ...roles: Actor["role"][]) => {
   if (call.shared || !roles.includes(call.actor.role)) throw new Refusal(call.actor.role === "public" ? "That needs a signed-in member of this wedding." : "Your role cannot do that.");
 };
+/** The connected business behind each kind of answer. */
+const VENDOR: Record<AnswerKind, string> = { meals: "caterer", rooms: "rooms", travel: "coaches", venue: "venue", photography: "photography" };
 const actorName = (a: Actor) => (a.role === "delegate" ? a.subject! : "couple");
 /** Says exactly whom to ask next. A small model otherwise picks a business by guessing. The runtime names a partner's tool after its network. */
-const nextStep = (urls: string[], planned = false) => `Ask ${urls.map((u) => new URL(u).pathname.split("/").filter(Boolean).at(-1)).join(" and ")} once for a quote. These details go with the request. Then call ${planned ? "website_save_logistics_plan" : "website_save_partner_answers"}.`;
+const nextStep = (urls: string[], planned = false) => `Ask ${urls.map((u) => new URL(u).pathname.split("/").filter(Boolean).at(-1)).join(" and ")} once for a quote. The counts go with the request by themselves. Add in words every condition of the couple that they have to meet. Then call ${planned ? "website_save_logistics_plan" : "website_save_partner_answers"}.`;
 const time = (hhmm: unknown) => {
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm ?? ""));
   if (!m) throw new Refusal("Give the time as HH:MM.", 400);
   return Number(m[1]) * 60 + Number(m[2]);
 };
+
+const hotelsOf = (q: StayQuote | undefined) => (q ? { hotels_by_distance: distances(q).map((d) => `${d.rooms} rooms at ${d.hotel}, ${d.miles} miles from the venue`) } : {});
 
 /** The couple, or the friend they put in charge of this need. */
 async function onlyLogistics(call: Call) {
@@ -248,13 +252,14 @@ const saveAnswer = (call: Call, r: Verified) => [
 ];
 const answerLine = (r: Verified) => `${r.vendor.name}: ${r.status === "booked" ? `booked, code ${r.code}` : "quote"}, ${money(r.total)}`;
 
-/** Checks fresh quotes with everything else. Nothing is saved unless every check passes. */
+/** Checks fresh quotes with everything else. Nothing is saved if anything does not fit. What nobody was asked about yet is left open, and said. */
 async function tryPlan(call: Call) {
   await onlyLogistics(call);
   const good = await receipts(call, ["rooms", "travel"]);
   const as = (kind: AnswerKind) => { const r = good.find((x) => x.kind === kind); return r && { id: r.id, status: r.status, code: r.code ?? undefined, version: 0, validUntil: r.validUntil, request: r.request, quote: r.quote }; };
   const plan = await call.w.plan({ stay: as("rooms"), coach: as("travel") });
-  if (!plan.ready) throw new Refusal(plan.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`).join(" "));
+  const bad = plan.checks.filter((c) => !c.ok && !c.missing), none = !good.length && plan.checks.some((c) => c.missing);
+  if (bad.length || none) throw new Refusal((bad.length ? bad : plan.checks.filter((c) => !c.ok)).map((c) => `${c.name}: ${c.detail}`).join(" "));
   return { good, plan };
 }
 
@@ -270,7 +275,7 @@ export const WEDDING_REVIEWS: Record<string, (call: Call) => Promise<Review>> = 
   save_partner_answers: async (call) => ({ title: "Save what they answered?", lines: (await receipts(call)).map(answerLine) }),
   save_logistics_plan: async (call) => {
     const { good, plan } = await tryPlan(call);
-    return { title: `Allocate ${plan.assignments.length} guests?`, lines: [...good.map(answerLine), ...plan.checks.map((c) => `${c.name}: ${c.detail}`), "This reserves nothing with the businesses. It can be redone."] };
+    return { title: `Allocate ${plan.assignments.length} guests?`, lines: [...good.map(answerLine), ...plan.checks.map((c) => `${c.name}: ${c.detail}`), ...coverageLines(plan.coverage), "This reserves nothing with the businesses. It can be redone."] };
   },
   remember_preference: async (call) => {
     only(call, "couple");
@@ -323,13 +328,22 @@ export const WEDDING_HANDLERS: Record<string, Handler> = {
     only(call, "couple");
     const { w } = call;
     const a = await w.answers(), unfit = await w.conflicts(), held = ([["venue", a.venue], ["photography", a.photography], ["meals", a.meals], ["rooms", a.stay], ["travel", a.coach]] as const).filter(([, q]) => q);
+    const taste = await tastingRow(w), drafts = (await w.db.all<{ blueprint: string }>("SELECT blueprint FROM proposals WHERE tenant_id = ?1 AND status = 'waiting'")).map((p) => JSON.parse(p.blueprint) as Blueprint);
+    const sum = (rows: any[], k: "planned" | "spent") => rows.reduce((n, b) => n + b[k], 0), totalOf = (s: string) => held.reduce((n, [, q]) => n + (q!.status === s ? q!.total : 0), 0), from = (about: AnswerKind) => vendors.find((v) => v.key === VENDOR[about])?.name ?? KIND_NAMES[about];
+    const line = (about: AnswerKind, q: { id: string; total: number; request: unknown }) => ({ about: KIND_NAMES[about], from: from(about), quote_id: q.id, total: money(q.total), ...(about === "meals" ? { for_meals: (q.request as { confirmed_meals?: number }).confirmed_meals } : {}), no_longer_fits: unfit.filter((c) => c.about === about).map((c) => c.what) });
     const [f, card, budget, vendors, services, states] = [await w.facts(), await w.card(), await w.db.all<any>("SELECT planned, spent FROM budget_lines WHERE tenant_id = ?1"), await w.vendors(), await w.services(), await w.suggestions()];
     return {
-      ok: true, replies: f, budget: { planned: money(budget.reduce((n, b) => n + b.planned, 0)), spent: money(budget.reduce((n, b) => n + b.spent, 0)) },
+      ok: true, replies: f, budget: { planned: money(sum(budget, "planned")), spent: money(sum(budget, "spent")), left: money(sum(budget, "planned") - sum(budget, "spent")), booked_with_businesses: money(totalOf("booked")), offers_waiting: money(totalOf("quote")), note: "Pounds. Spent is what the couple recorded, and may or may not hold the bookings. No business has said whether tax is included." },
       businesses: vendors.map((v) => v.name), helpers: [...((await w.row()).internal ? [(await w.row()).internal!.title] : []), ...services.map((s) => (JSON.parse(s.blueprint!) as Blueprint).title)],
       open_suggestion: card ? { need: card.body, advice: card.assessment.response, because: card.assessment.because } : null,
       settled: [...states.values()].filter((s) => s.state !== "open" && s.state !== "exploring").map((s) => ({ need: s.key, state: s.state, handled_by: s.owner })),
-      agreed_with_businesses: held.map(([about, q]) => ({ about: KIND_NAMES[about], status: q!.status === "booked" ? "booked" : "quoted, not booked", quote_id: q!.id, total: money(q!.total), ...(about === "meals" ? { for_meals: (q!.request as { confirmed_meals?: number }).confirmed_meals } : {}), ...(q!.status === "quote" ? { valid_until: q!.validUntil.slice(0, 10) } : {}), no_longer_fits: unfit.filter((c) => c.about === about).map((c) => c.what) })),
+      booked: held.filter(([, q]) => q!.status === "booked").map(([about, q]) => ({ ...line(about, q!), status: "booked", code: q!.code })).concat(taste.booked ? [{ about: "A tasting", from: taste.vendor, status: "booked", code: taste.booked.code, when: `${taste.booked.day} ${taste.booked.slot}` } as any] : []),
+      // An empty list is an answer too: nothing is booked, or nothing waits.
+      waiting_for_your_yes: [
+        ...held.filter(([, q]) => q!.status === "quote").map(([about, q]) => ({ ...line(about, q!), status: new Date(q!.validUntil) <= new Date() ? "offer, expired" : "offer, not booked", valid_until: q!.validUntil.slice(0, 10), if_yes: `ask ${from(about)} to reserve ${q!.id}`, if_no: "nothing to do: it holds nothing and ends by itself" })),
+        ...(taste.offered.length && !taste.booked ? [{ about: "A tasting", from: taste.vendor, offer: `${taste.offered.length} free times`, status: "times offered, not booked", if_yes: "the couple chooses a time" }] : []),
+        ...drafts.map((d) => ({ about: "A new helper", offer: d.title, status: "draft, nothing created", if_yes: "the couple approves it on the planning page" })),
+      ],
       changed_by_businesses: await toDecide(w),
       added_services_without_a_helper: (await servicesView(w)).filter((s) => s.status === "found" || s.status === "review").map((s) => ({ name: s.name, offers: s.tools.map((t) => t.title), next: "service_advisor can draft a helper for it. The names are the service's own words." })),
     };
@@ -362,17 +376,23 @@ export const WEDDING_HANDLERS: Record<string, Handler> = {
   },
   prepare_guest_requests: async (call) => {
     await onlyLogistics(call);
-    const { w } = call, { rooms, travel } = await w.current(), links = await w.links(), covered = await w.covered(), all = covered.size === 0;
-    const wantRooms = rooms.guests > 0 && (all || covered.has("stay")), wantTravel = travel.pickups.length > 0 && (all || covered.has("arrivals"));
-    if (!wantRooms && !wantTravel) return { ok: false, reason: "No guest needs a room or a pick-up." };
+    const { w } = call, [{ rooms, travel }, links, covered, plan, had, clashes] = [await w.current(), await w.links(), await w.covered(), await w.plan(), await w.answers(), await w.conflicts()], all = covered.size === 0, { only, rooms_prefer: prefer } = call.args;
+    const needRooms = only !== "pickups" && rooms.guests > 0 && (all || covered.has("stay")), needTravel = only !== "rooms" && travel.pickups.length > 0 && (all || covered.has("arrivals"));
+    if (!needRooms && !needTravel) return { ok: false, reason: only ? `No guest has asked for ${only === "rooms" ? "a room" : "a pick-up"}, or nobody here looks after that.` : "No guest needs a room or a pick-up.", who_is_covered: coverageLines(plan.coverage) };
+    // Only what is open or no longer fits is asked about again. What is booked and still fits is never asked about twice.
+    const fits = (q: { id: string } | null, about: AnswerKind) => !!q && !clashes.some((c) => c.about === about), goodRooms = needRooms && fits(had.stay, "rooms") && !prefer, goodTravel = needTravel && fits(had.coach, "travel"), rest = (needRooms && !goodRooms) || (needTravel && !goodTravel);
+    const wantRooms = needRooms && (rest ? !goodRooms : had.stay?.status !== "booked"), wantTravel = needTravel && (rest ? !goodTravel : had.coach?.status !== "booked");
+    const kept = [...(goodRooms && !wantRooms ? [`Lantern Rooms, ${had.stay!.id}, ${had.stay!.status === "booked" ? "booked" : "offered"}`] : []), ...(goodTravel && !wantTravel ? [`Meridian Coaches, ${had.coach!.id}, ${had.coach!.status === "booked" ? "booked" : "offered"}`] : [])], stands_now = { who_is_covered: coverageLines(plan.coverage), ...standingWords(plan.standing), budget: money(plan.budget) };
+    if (!wantRooms && !wantTravel) return { ok: true, ask: [], still_fits: kept, stands_now, next: "Everything asked for is booked and still fits. Ask nobody again. Tell the couple how things stand." };
     return {
-      ok: true, ask: [...(wantRooms ? ["Lantern Rooms"] : []), ...(wantTravel ? ["Meridian Coaches"] : [])],
+      ok: true, ...(kept.length ? { still_fits: kept } : {}), ask: [...(wantRooms ? ["Lantern Rooms"] : []), ...(wantTravel ? ["Meridian Coaches"] : [])],
       next: nextStep([...(wantRooms ? [links.rooms] : []), ...(wantTravel ? [links.coaches] : [])], covered.size > 0),
       attached: {
-        ...(wantRooms ? { rooms: { doubles: rooms.doubles, singles: rooms.singles, step_free: rooms.step_free, guests: rooms.guests, first_night: rooms.check_in, nights: rooms.nights, enough_for: `all ${rooms.guests} guests who need one. Two share a double or step-free room` } } : {}),
+        ...(wantRooms ? { rooms: { doubles: rooms.doubles, singles: rooms.singles, step_free: rooms.step_free, guests: rooms.guests, first_night: rooms.check_in, nights: rooms.nights, enough_for: `all ${rooms.guests} guests who need one. Two share a double or step-free room`, ...(prefer ? { prefer } : {}) } } : {}),
         ...(wantTravel ? { pickups: { arrive_by: clock(travel.arrive_by), groups: travel.pickups.map((p) => `${p.passengers} at the ${p.place}, ready ${clock(p.ready_at)}, ${p.step_free} step-free`) } } : {}),
       },
-      sly_data: { ...(wantRooms ? { room_request: rooms } : {}), ...(wantTravel ? { travel_request: travel } : {}) },
+      stands_now,
+      sly_data: { ...(wantRooms ? { room_request: prefer ? { ...rooms, prefer } : rooms } : {}), ...(wantTravel ? { travel_request: travel } : {}) },
     };
   },
   save_partner_answers: async (call) => {
@@ -384,7 +404,7 @@ export const WEDDING_HANDLERS: Record<string, Handler> = {
   get_logistics_plan: async (call) => {
     await onlyLogistics(call);
     const { w } = call; const [plan, f, a] = [await w.plan(), await w.facts(), await w.answers()];
-    return { ok: true, needs: { rooms_for: f.need_rooms, by_air: f.arrive_air, by_train: f.arrive_train, step_free: f.step_free }, checks: plan.checks, ready_to_save: plan.ready, allocated: (await w.guestRows()).filter((g) => g.room || g.trip).length, cost: money(plan.cost), budget: money(plan.budget), quotes: { rooms: a.stay && { id: a.stay.id, status: a.stay.status }, travel: a.coach && { id: a.coach.id, status: a.coach.status } }, no_longer_fits: (await w.conflicts()).filter((c) => c.about === "rooms" || c.about === "travel").map((c) => `${KIND_NAMES[c.about]}: ${c.what}`) };
+    return { ok: true, needs: { rooms_for: f.need_rooms, by_air: f.arrive_air, by_train: f.arrive_train, step_free: f.step_free }, checks: plan.checks, ready_to_save: plan.ready, allocated: (await w.guestRows()).filter((g) => g.room || g.trip).length, cost: money(plan.cost), budget: money(plan.budget), quotes: { rooms: a.stay && { id: a.stay.id, status: a.stay.status }, travel: a.coach && { id: a.coach.id, status: a.coach.status } }, who_is_covered: coverageLines(plan.coverage), ...standingWords(plan.standing), ...hotelsOf(a.stay?.quote), no_longer_fits: (await w.conflicts()).filter((c) => c.about === "rooms" || c.about === "travel").map((c) => `${KIND_NAMES[c.about]}: ${c.what}`) };
   },
   save_logistics_plan: async (call) => {
     const { w } = call, { good, plan } = await tryPlan(call);
@@ -395,7 +415,7 @@ export const WEDDING_HANDLERS: Record<string, Handler> = {
       w.db.event("plan_saved", { guests: plan.assignments.length, cost: plan.cost }),
     ]);
     w.forget();
-    return { ok: true, allocated: plan.assignments.length, checks: plan.checks.map((c) => c.detail), cost: money(plan.cost), next: "Finished. Tell the couple the result. Do not ask the businesses again." };
+    return { ok: true, allocated: plan.assignments.length, checks: plan.checks.map((c) => c.detail), cost: money(plan.cost), left_of_budget: money(plan.budget - plan.cost), who_is_covered: coverageLines(plan.coverage), ...standingWords(plan.standing), ...hotelsOf(good.find((r) => r.kind === "rooms")?.quote), next: `The plan is saved. ${plan.standing.finished.length ? `Booked with the business: ${plan.standing.finished.join(" and ")}. Nothing else is booked yet` : "Nothing is booked with the businesses yet"}. Tell the couple the result, and who is not covered. Do not ask the businesses again.` };
   },
   check_step_free: async (call) => {
     await onlyLogistics(call);

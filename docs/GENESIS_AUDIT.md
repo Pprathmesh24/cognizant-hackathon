@@ -24,6 +24,8 @@
 | Memory that lasts | **Tested** | [memory.ts](../apps/edge/src/memory.ts), [details.ts](../apps/edge/src/details.ts) | `api/memory`, `tools/restart-check.mjs` | Months are simulated by the clock |
 | Different model providers | **Tested**: Anthropic for real, the others with their published formats | [providers.ts](../packages/genesis/src/providers.ts) | `unit/providers`, `browser/growth` | OpenAI and OpenRouter have not been called for real |
 | Long conversations | **Tested**, with Sonnet 5.6 too | [context.ts](../packages/genesis/src/context.ts), [budget.ts](../packages/genesis/src/budget.ts) | `unit/context`, `tools/budgets.mjs` | Long messages are not kept word for word once old. Records are looked up by shared words, not meaning |
+| Work handed on without losing its conditions | **Tested**, with scripts | [handover.ts](../packages/genesis/src/handover.ts), [budget.ts](../packages/genesis/src/budget.ts) | `unit/handover`, `browser/harness`, `npm run harness`: 18 of 18, before 0 | [Not measured with a real model](HARNESS.md#proven-and-only-hoped). In very long messages it knows English only |
+| Saying truly what is finished | **Tested** | [outcome.ts](../packages/genesis/src/outcome.ts) | `unit/handover`, `api/standing`, `browser/harness` | It reads records and receipts. What a partner does after a booking is not seen |
 | Permissions with an end | **Tested** | [passes.ts](../apps/edge/src/passes.ts), [oauth.ts](../apps/edge/src/oauth.ts), grants in [wedding.ts](../apps/edge/src/wedding.ts) | `api/changes`, `api/mcp`, `api/access` | |
 | Taking permission back | **Tested**, hosted too | The same files; checked on every call | `api/mcp`, `api/access`, `browser/interop` | |
 | Noticing outside change | **Tested** | [watch.ts](../apps/edge/src/watch.ts), [notices.ts](../apps/edge/src/notices.ts), `contractChanges` | `api/changes`, `api/breaker` | A site's shared tools are read again when used, not on a timer |
@@ -64,7 +66,7 @@ Both networks are saved by the tests in `reports/networks/`. Nothing is deployed
 
 ## What to do next, by value
 
-1. Run the hardest cases several times, to see how steady a real model is. [Sonnet 5.6 drafted the right helper, or rightly none, in 6 of 6 cases](EVALUATION_REPORT.md), once each. Needs a new approved amount.
+1. [A small paid comparison](HARNESS.md#the-next-paid-comparison-ready-and-not-approved), to see whether the new handovers help a real model.
 2. Changing the design in plain words (Phase 5).
 3. Outside MCP services that need a sign-in.
 4. More needs noticed by rules, once real couples show which.

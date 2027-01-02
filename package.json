@@ -34,6 +34,7 @@
     "keys:check": "node tools/keys-check.mjs",
     "domain:check": "node tools/domain-check.mjs",
     "budgets": "node tools/budgets.mjs",
+    "harness": "node tools/harness.mjs",
     "incident": "node tools/incident.mjs",
     "evidence": "node tools/evidence.mjs"
   },

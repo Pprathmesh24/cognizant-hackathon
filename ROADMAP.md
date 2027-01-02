@@ -144,7 +144,7 @@ No paid call, nothing deployed.
 | ☑ | Failures in plain words | 16 kinds of error explained with no technical text; what was agreed is named and not done twice |
 | ☑ | Fresh cases, and the 12 hardest with repetition, ready | Both run with the scripts; a paid run is refused without an amount |
 | ☑ | The same with a real model | [Round 2](docs/EVALUATION_ROUND_2.md) |
-| ☐ | Shorter reports between helpers | Measured with a real model: faster, and no fact lost |
+| ◐ | Shorter reports between helpers. Built in 4.19 | Measured with a real model: faster, and no fact lost |
 
 ## Round 2: Sonnet and Opus ☑ (1 January 2027)
 
@@ -154,7 +154,24 @@ $4.79 of an allowed $15. The approval is withdrawn. Everything is in the [report
 | --- | --- | --- |
 | ☑ | Three suites, nothing changed between them | 96 runs finish with the same source, rules and settings, and no permission violation |
 | ☑ | Sonnet and Opus compared on four matched cases | Quality, steadiness, time, calls and cost side by side |
-| ☐ | The [mends](docs/EVALUATION_ROUND_2.md#what-to-mend-first). **Wait for the owner's review** | Each has a free test; then two cases are run again with both models |
+| ☑ | The [mends](docs/EVALUATION_ROUND_2.md#what-to-mend-first), approved and built in 4.19 | Each has a free test |
+
+## Phase 4.19: the harness ☑ locally (2 January 2027)
+
+No paid call, nothing deployed. [Report](docs/HARNESS.md).
+
+| | Item | Accepted when |
+| --- | --- | --- |
+| ☑ | Where conditions are lost | Shown from the whole trace, and counted in 167 saved handovers |
+| ☑ | Handovers keep conditions | 18 of 18 reach our helper, before 0. Another site gets only what the person saw. The old format still works |
+| ☑ | Too many tools? | Measured. Not supported, so nothing is filtered |
+| ☑ | Tool answers | Open offers, distances, guests left out, and closed windows are told, each with a test |
+| ☑ | What is finished, by fixed code | Six states from records. A false claim is corrected on the page |
+| ☑ | Recovery | Only what no longer fits is asked about again; what is booked is never asked about twice |
+| ☑ | True progress | Each step shown comes from a real event |
+| ☑ | Grading version 3, times corrected, 24 new cases | 136 independent examples graded right; older graders unchanged |
+| ⏸ | Does Sonnet do better? | [A small paid comparison](docs/HARNESS.md#the-next-paid-comparison-ready-and-not-approved) needs an approved amount |
+| ⏸ | Why words come late | The same paid run records it |
 
 ## Phase 5: later
 

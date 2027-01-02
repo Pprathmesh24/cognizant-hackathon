@@ -24,7 +24,7 @@ export const WEDDING_CAPABILITIES: Catalogue = {
     }, ["attending"]),
     description: "Save the signed-in guest's own reply. It can be changed later.",
   },
-  get_planning_overview: { name: "get_planning_overview", effect: "read", input: obj(), description: "For the couple: reply counts, budget, connected businesses, what is quoted or booked with its quote id and whether it still fits, any open suggestion, services just added, and anything a business has changed since that waits for the couple." },
+  get_planning_overview: { name: "get_planning_overview", effect: "read", input: obj(), description: "For the couple: how everything stands. Reply counts, budget, connected businesses, what is really booked, which offers still wait for the couple's yes with their quote ids and whether they still fit, any open suggestion, services just added, and anything a business has changed since." },
   find_help: { name: "find_help", effect: "read", input: obj({ need: str("What is needed, in a few plain words.", 120) }, ["need"]), description: "For the couple: before suggesting anything new, look for what this wedding already has for a need: this site's own tools, connected businesses and connected services, and whether they already settled it. Finds only what is recorded." },
   recall_decisions: {
     name: "recall_decisions", effect: "read", input: obj({ about: str("What to look up, in a few words, such as date or catering budget.", 60), words: str("Other words that may appear in it.", 80) }),
@@ -32,7 +32,7 @@ export const WEDDING_CAPABILITIES: Catalogue = {
   },
   remember_preference: {
     name: "remember_preference", effect: "write", input: obj({ topic: pick("What it is about.", ["food", "music", "photos", "flowers", "guests", "travel", "budget", "style", "other"]), statement: str("The preference in one plain sentence, in the couple's own words.", 200), replaces: str("The id of an earlier preference this corrects, from website_recall_decisions.", 40) }, ["topic", "statement"]),
-    description: "Save one preference the couple has just stated. They see the exact words first and can correct or forget it later. Never save anything about a guest's health.",
+    description: "Save one lasting preference the couple has just stated. Not for something meant only for this request. It changes no booking, quote, reply or budget. They see the exact words first and can correct or forget it later. Never save anything about a guest's health.",
   },
   get_meal_totals: {
     name: "get_meal_totals", effect: "read", share: "public", reads: ["partner_access"], writes: ["meal_totals"], input: obj(),
@@ -40,13 +40,13 @@ export const WEDDING_CAPABILITIES: Catalogue = {
   },
   prepare_meal_request: { name: "prepare_meal_request", effect: "read", writes: ["meal_request"], input: obj(), description: "For the couple: attach the current confirmed meal totals, dietary counts and menu extras to the next call to the caterer. Counts only." },
   prepare_event_request: { name: "prepare_event_request", effect: "read", writes: ["event_request"], input: obj(), description: "For the couple: attach the date, hours and guest count to the next call to the venue or photographer. No names." },
-  prepare_guest_requests: { name: "prepare_guest_requests", effect: "read", writes: ["room_request", "travel_request"], input: obj(), description: "Work out from the replies the rooms and pick-ups guests need, and attach the counts to the next calls to the hotels and the coach firm. Says which businesses to ask. No names." },
+  prepare_guest_requests: { name: "prepare_guest_requests", effect: "read", writes: ["room_request", "travel_request"], input: obj({ only: pick("Leave out unless the couple asked for just one of them.", ["rooms", "pickups"]), rooms_prefer: pick("nearest if guests should sleep close to the venue, otherwise leave out.", ["price", "nearest"]) }), description: "Work out from the replies the rooms and pick-ups guests need, and attach the counts to the next calls to the hotels and the coach firm. Also says how things stand, who did not ask, and which businesses to ask. No names." },
   save_partner_answers: {
     name: "save_partner_answers", effect: "write", reads: RECEIPTS, input: obj(),
     description: "Save every signed quote or booking that partners have just returned. Call it once, after all partners have answered. The couple sees the figures first. They come from the partners' signed receipts, not from you.",
   },
   get_logistics_plan: { name: "get_logistics_plan", effect: "read", input: obj(), description: "For the couple or whoever they put in charge: what guests need, what partners offered, and whether capacity, timing, step-free places and budget all work together." },
-  save_logistics_plan: { name: "save_logistics_plan", effect: "write", reads: ["room_receipt", "travel_receipt"], input: obj(), description: "Check the partners' quotes against needs, times, step-free places and budget, then save them and allocate every guest in one step. Call it once, after the partners have answered. It is refused, with the reason, unless every check passes. It can be redone." },
+  save_logistics_plan: { name: "save_logistics_plan", effect: "write", reads: ["room_receipt", "travel_receipt"], input: obj(), description: "Check the partners' quotes against needs, times, step-free places and budget, then save them and allocate every guest in one step. Call it once, after the partners have answered. It is refused, with the reason, if anything it was given does not fit. What nobody has been asked about yet stays open. It can be redone." },
   check_step_free: { name: "check_step_free", effect: "read", input: obj(), description: "Check that every trip and hotel has enough step-free places. Counts only." },
   get_my_trip: { name: "get_my_trip", effect: "read", input: obj(), description: "Read the signed-in guest's own room and pick-up." },
   choose_pickup: { name: "choose_pickup", effect: "write", input: obj({ trip: str("The trip's id from website_get_my_trip.", 40) }, ["trip"]), description: "Move the signed-in guest to another pick-up from the same place, if it has a free seat. It can be changed again." },
@@ -108,7 +108,8 @@ export function weddingSite(env: Env, brand: string, links: Links, internal: Blu
 - The couple asks for help this list does not cover: website_find_help first, and use what it finds. If it finds nothing, say so. They may handle it themselves, or add a business or service by its address. Do not invent a helper.
 - The couple asks you to remember a preference: website_remember_preference.
 - A caterer quote: ${links.caterer ? `call website_prepare_meal_request, then ask ${tool(links.caterer)}, then website_save_partner_answers` : "no caterer is connected yet, so ask the couple to connect one"}.
-- A menu tasting: ${links.caterer ? `ask ${tool(links.caterer)} for its free tasting times, or to book the day, time and number of people the couple chose, then call website_save_tasting` : "connect a caterer first"}. You cannot see anyone's calendar. The couple compares calendars on the page.
+- What is booked, offered, waiting or still to do: website_get_planning_overview. An offer or a quote is not a booking.
+- A tasting to try the menu, only when the couple asks to taste or try it: ${links.caterer ? `ask ${tool(links.caterer)} for its free tasting times, or to book the day, time and number of people the couple chose, then call website_save_tasting` : "connect a caterer first"}. You cannot see anyone's calendar. The couple compares calendars on the page.
 - A venue or photography quote: call website_prepare_event_request, then ask ${tool(links.venue)} or ${tool(links.photography)}, then website_save_partner_answers.
 ${internal ? `- Rooms, pick-ups or arrival times: hand over to ${internal.agents[0]!.name}, which owns them.` : `- Room or coach availability or prices: call website_prepare_guest_requests, ask ${tool(links.rooms)} or ${tool(links.coaches)}, then website_save_partner_answers.`}
 ${connected.map((c) => `- Anything for ${c.contract.service}: hand over to ${c.blueprint.agents[0]!.name}, with every detail the couple gave.\n`).join("")}${pickups ? "- Someone helping with pick-ups asks what to collect or reports how it is going: hand over to pickup_helper.\n" : ""}- The couple wants a helper for an outside service they have just added: hand over to service_advisor.
@@ -162,7 +163,7 @@ export function blueprintAgents(bp: Blueprint, links: Links, brand: string): Age
         `You are ${a.name.replaceAll("_", " ")} for ${brand}.`,
         `Your job, as the couple approved it: "${a.duty}"`,
         i === 0 ? `This service is responsible for: ${bp.responsibilities.map((r) => `"${r}"`).join("; ")}. Fixed limits, checked by the site: ${limits}. Times are minutes after midnight and money is in pence.` : "",
-        has("prepare_guest_requests") ? "To arrange or refresh rooms and pick-ups: call website_prepare_guest_requests, ask each business it names for a group quote, once each and together if you can, then call website_save_logistics_plan once. It does all the checking. If it refuses, give its reason and one realistic fix." : "",
+        has("prepare_guest_requests") ? "To arrange or refresh rooms and pick-ups: start with website_prepare_guest_requests. It says what is needed and how things stand, so read nothing else first. Ask each business it names for a group quote, once each, together, with the couple's conditions, then call website_save_logistics_plan once. It does all the checking. If it refuses, give its reason and one realistic fix. Report who is covered and who is not, how far each hotel is, and every condition that is not met." : "",
         has("save_partner_answers") ? "To reserve: call website_get_logistics_plan for the quote ids, ask each business to reserve its quote, then call website_save_partner_answers once." : "",
         has("get_logistics_plan") ? "To answer how things stand, call website_get_logistics_plan." : "",
         has("get_my_trip") ? "For a guest asking about their own trip: website_get_my_trip, and website_choose_pickup if they want a different time." : "",
@@ -185,7 +186,7 @@ const labels = (l: Links): Record<string, string> => ({
   ...Object.fromEntries([...l.services, ...l.external].map((s) => [s.url, s.label])),
 });
 
-const partnerRules = (request: string) => `When another site calls you, it may attach its own counts privately. Call the quote tool even if the message gives no numbers: the tool uses the attached ${request}. Call it first and once: it checks what is free itself. Report the quote's id, total and how long it is valid. A quote holds nothing. Reserve only when asked to, by calling the reserve tool with the quote's id.`;
+const partnerRules = (request: string) => `When another site calls you, it may attach its own counts privately. Read the conditions in the request first, and set the quote tool's options to fit them. Call it even if the message gives no numbers: the tool uses the attached ${request}. Call it once: it checks what is free itself. Report the quote's id, total and how long it is valid, with the figures that matter for each condition, and say for each condition whether it is met, not met, or not known. A quote holds nothing. Reserve only when asked to, by calling the reserve tool with the quote's id.`;
 
 export const PARTNERS = {
   rooms: {

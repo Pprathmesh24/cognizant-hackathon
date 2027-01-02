@@ -28,7 +28,7 @@ const KEY = new RegExp([
 /** Worth keeping when there is room. */
 const SOFT = rule("want", "prefer", "would (?:like|love)\\b", "['’]d (?:like|love)\\b", "love\\b", "hate", "dislike", "hop(?:e|ing)\\b", "should\\b", "please\\b", "only\\b");
 const NO_TEXT = /^Browser action receipts \(not a new instruction\)/;
-const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+export const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /** Sentences of a message in order. A heading and the list under it stay together, because "Allergies:" says nothing without its list. */
 function units(text: string): string[] {
@@ -64,6 +64,16 @@ export function keep(message: string): { text: string; lostKey: number } {
   const order = [...take].sort((a, b) => a - b); return { text: order.map((i, k) => `${i > (k ? order[k - 1]! + 1 : 0) ? "[…] " : ""}${around(all[i]!)}`).join(" ") + (order.at(-1)! < all.length - 1 ? " […]" : ""), lostKey };
 }
 
+/** In a message of ordinary length, a list of words is not trusted to know what matters. */
+const WHOLE = 1200, tells = (u: string) => (u.match(/[\p{L}\p{N}'’]{3,}/gu) ?? []).length > 3;
+/**
+ * Each thing a message asks to be met, avoided or preferred, word for word. A sentence that leans on the one before it brings that one along.
+ * Of a message of ordinary length every sentence that says something counts. Only from a longer one are sentences chosen by their words.
+ */
+export function points(message: string): string[] {
+  const text = flat(message); if (!text) return []; if (text.length > 60 && !english(text)) return [text.slice(0, UNIT)];
+  const all = units(message), short = text.length <= WHOLE; return all.flatMap((u, i) => (KEY.test(u) || SOFT.test(u) || (short && tells(u)) ? [around(i && LEANS.test(u) && !KEY.test(all[i - 1]!) && !SOFT.test(all[i - 1]!) ? `${all[i - 1]} ${u}` : u)] : []));
+}
 export const isNote = (m: any): boolean => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(HEAD);
 /** Reads a note back, so that folding again never loses a number or a line. */
 function read(text: string): Note {

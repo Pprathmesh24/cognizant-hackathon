@@ -13,6 +13,7 @@ import { chromium } from "@playwright/test";
 import { Client } from "../tests/api/helpers.ts";
 import { hosting, root } from "./hosting.mjs";
 import { answer } from "./scripted-model.mjs";
+import { middle } from "./stats.mjs";
 
 const L = (n, port = 8787) => `http://${n}.localhost:${port}`;
 export const LOCAL = { vow: L("vow"), rooms: L("lantern-rooms"), coaches: L("meridian-coaches"), venue: L("fennimore-house"), photos: L("fox-and-fern"), juniper: L("juniper", 8790) };
@@ -138,7 +139,7 @@ async function grade(hosts, results, { local, listen, checker }) {
     });
   } finally { await browser.close(); }
   await check("how long pages and data take from here", async () => {
-    const out = {}; for (const [name, act] of [["the couple's page data", () => w.couple.state()], ["a network file", () => fetch(`${w.origin}/wedding.network.json`).then((r) => r.text())]]) { const t = []; for (let i = 0; i < 10; i++) { const from = performance.now(); await act(); t.push(performance.now() - from); } t.sort((a, b) => a - b); out[name] = { median_ms: Math.round(t[5]), slowest_ms: Math.round(t[9]) }; } return out;
+    const out = {}; for (const [name, act] of [["the couple's page data", () => w.couple.state()], ["a network file", () => fetch(`${w.origin}/wedding.network.json`).then((r) => r.text())]]) { const t = []; for (let i = 0; i < 10; i++) { const from = performance.now(); await act(); t.push(performance.now() - from); } t.sort((a, b) => a - b); out[name] = { median_ms: Math.round(middle(t)), slowest_ms: Math.round(t[9]) }; } return out;
   });
   if (checker) await checker("wedding", w.origin);
   await check("the invented wedding is deleted afterwards", async () => { must((await end(w)).ok, "It could not be deleted"); must((await fetch(w.origin)).status === 404, "It still answers"); });

@@ -69,7 +69,7 @@ function cheapest(passengers: number, stepFree: number, left: Record<string, num
 export const describeCoach = (q: CoachQuote) => ({
   passengers: q.passengers, vehicles: q.vehicles,
   trips: q.trips.map((t) => `${t.passengers} from ${t.from}: leaves ${clock(t.departs)}, arrives ${clock(t.arrives)}, ${t.vehicles.map((v) => v.name).join(" and ")}, ${money(t.price)}`),
-  ...(q.leave_at === undefined ? {} : { home: `The same vehicles take everyone back at ${clock(q.leave_at)}. Included.` }), total: money(q.total),
+  ...(q.leave_at === undefined ? {} : { home: `The same vehicles take everyone back to where they were collected, at ${clock(q.leave_at)}. Included. They do not stop at hotels.` }), total: money(q.total),
 });
 
 const pickupFields = { place: pick("Where from.", Object.keys(PLACES)), ready_at: str("When they are ready to leave, HH:MM.", 5), passengers: int("How many people.", 1, 98), step_free: int("How many need step-free access.", 0, 12) };

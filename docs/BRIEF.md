@@ -1,6 +1,6 @@
 # Owner's build brief, 30 and 31 December 2026
 
-**This is the authoritative brief**, condensed from the owner's messages of 30 December 2026, with [phases 4.5–4.9](#phases-45-to-49-hybrid-operations-added-31-december-2026) and [4.10–4.14](#phases-410-to-414-added-31-december-2026-late) added on 31 December, and [4.15–4.18](#phases-415-to-418-added-1-january-2027), the [real evaluation](#real-evaluation-with-sonnet-56-added-1-january-2027) and [reliability](#reliability-and-readiness-added-1-january-2027) on 1 January 2027. It replaces earlier scope where they differ. Official competition rules are separate, in [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md); everything here is a product choice. Status is in [ROADMAP.md](../ROADMAP.md) and [PROJECT_STATE.md](../PROJECT_STATE.md).
+**This is the authoritative brief**, condensed from the owner's messages of 30 December 2026, with [phases 4.5–4.9](#phases-45-to-49-hybrid-operations-added-31-december-2026) and [4.10–4.14](#phases-410-to-414-added-31-december-2026-late) added on 31 December, and [4.15–4.18](#phases-415-to-418-added-1-january-2027), the [real evaluation](#real-evaluation-with-sonnet-56-added-1-january-2027) and [reliability](#reliability-and-readiness-added-1-january-2027) on 1 January 2027, and [4.19](#phase-419-the-harness-added-2-january-2027) on 2 January. It replaces earlier scope where they differ. Official competition rules are separate, in [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md); everything here is a product choice. Status is in [ROADMAP.md](../ROADMAP.md) and [PROJECT_STATE.md](../PROJECT_STATE.md).
 
 ## Standing limits
 
@@ -191,6 +191,23 @@ Up to $15 more, for three suites one after another: 24 fresh cases with Sonnet 5
 - [ ] Compare quality, steadiness, tools, questions, memory, violations, drafting, tokens, time and cost. Do not assume that Opus is better because it costs more. Say when Genesis should use it
 - [ ] Afterwards: a [report](EVALUATION_ROUND_2.md), limits and model choice from evidence, earlier results kept, and no approval left standing
 - [ ] **No large change to the design until the owner has reviewed the comparison**
+
+## Phase 4.19: the harness (added 2 January 2027)
+
+Continue from commit `f200898`. **The aim: a better Sonnet by engineering, before any move to Opus.** Genesis stays general: nothing is written for one test, one wedding or one business. **Not allowed:** changing the official runtime, deploying, DNS, AWS, paid services or evaluations, local models, the redesign.
+
+- [ ] **Handovers.** Read the whole trace first and find where a condition is lost. Pass on the aim, conditions, exclusions, contradictions, wishes and what "finished" means. Other sites get only the least that is allowed, never whole messages or private memory
+- [ ] **Choosing tools.** Test whether 20 tools are too many; do not assume it. No extra model call to sort requests. Nothing needed may be hidden
+- [ ] **Tool answers.** Open offers, distances, who is left out, and booked, not begun or unknown. Look for such gaps elsewhere. Keep answers short
+- [ ] **What is finished** is checked by fixed code: complete, partial, waiting for a yes, waiting for information, failed, unknown. No large framework
+- [ ] **Recovery.** Redo only what is affected, never book twice, respect consent and budget, and stop
+- [ ] **Waiting.** Show only real steps. Find out why live words help so little. Never run writes side by side
+- [ ] **Memory.** Conditions survive shortening, handing over and long work. A passing remark never replaces what was agreed
+- [ ] **Grading version 3,** with independent examples. Correct the published times. New cases nobody tunes to
+- [ ] **Before and after,** with scripts and saved runs. Claim nothing about real models. Prepare a small paid comparison; do not run it
+- [ ] Say when something already exists, and when an idea costs more than it gives
+
+The result is in [the harness report](HARNESS.md).
 
 ## Publication (added 31 December 2026)
 

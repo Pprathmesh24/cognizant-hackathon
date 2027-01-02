@@ -172,6 +172,7 @@ To undo: remove the connector in Claude, remove the app under the Google account
 | C | All 50 | $0.05 | $0.92 | $1.85 |
 | Growth | 20 on drafting, unknown services, a booking and very long talks | $0.07 | About $1.40 | $2.80 |
 | Fresh | 24 new ones, written without seeing the code | $0.13 | $1.06 | $2.10 |
+| Unseen | 24 more, for after the harness work | $0.06 | $1.19 to $1.52, **estimate** | $2.37 to $3.04 |
 | Hardest | The 12 hardest, five times each. `--repeat` changes that | $0.20 | $2.49 | $5.40. Four of them, three times each: **$1.25, measured** |
 
 The estimates are Sonnet's measured cost at the other model's price. Another model may take more calls or write more.
@@ -180,11 +181,18 @@ The estimates are Sonnet's measured cost at the other model's price. Another mod
 2. The key goes in `.env.local`, which is never committed: `ANTHROPIC_API_KEY=`, `OPENAI_API_KEY=` or `OPENROUTER_API_KEY=`, and `VOW_DEFAULT_PROVIDER=anthropic`. Then `chmod 600 .env.local`.
 3. After a yes to an amount for one model, Claude Code writes it in `.private/paid-approval.json`, such as `{"approved_usd": {"anthropic/claude-sonnet-5-6": 5}}`. That file is private and never committed. **The amount is for all runs together**, and earlier spending counts: Sonnet has used $8.14 and Opus $1.25, so $0.50 more for Sonnet means writing 8.64.
 4. Stage A: `npm run eval:smoke -- --provider anthropic --model claude-sonnet-5-6 --max-usd 0.15 --max-calls 10 --live-paid`
-5. Stage B, only if A passes: `npm run evals -- --stage B --provider anthropic --model claude-sonnet-5-6 --max-usd 0.60 --max-calls 150 --live-paid`. Then `--stage C`, `growth`, `fresh` or `hardest`.
+5. Stage B, only if A passes: `npm run evals -- --stage B --provider anthropic --model claude-sonnet-5-6 --max-usd 0.60 --max-calls 150 --live-paid`. Then `--stage C`, `growth`, `fresh`, `unseen` or `hardest`.
 6. To repeat only some cases, add `--only plain-dinner,long-chat --as a-new-name`. To go on after an interruption, add `--resume`. Finished cases are saved as they end.
-7. Afterwards, delete `.private/paid-approval.json`. **Keep `.private/paid-runs.json`**, the record of what was spent.
+7. [The comparison we recommend next](HARNESS.md#the-next-paid-comparison-ready-and-not-approved), after a yes and with its amount written down, one after another:
 
-What protects the money: one paid run at a time; the most a call could cost is set aside, and written down, before it is sent; a dropped connection or a stopped run counts in full; a run stops before a call that could pass a ceiling, and at once if the provider refuses. It never moves to another provider. `npm run keys:check` looks for the keys in everything we publish, build, deploy or report. Conversations are kept in `.private/evals/`, with everything the grader saw. `node tools/regrade.mjs FOLDER` grades a saved run again with both versions, for free.
+   ```bash
+   npm run evals -- --stage hardest --only contradict-rooms,cancel-booking --repeat 5 --as after-harness --provider anthropic --model claude-sonnet-5-6 --max-usd 0.90 --max-calls 200 --live-paid
+   npm run evals -- --stage hardest --only contradict-rooms,cancel-booking --repeat 3 --as after-harness --provider anthropic --model claude-opus-5-6 --max-usd 0.90 --max-calls 120 --live-paid
+   npm run evals -- --stage unseen --provider anthropic --model claude-sonnet-5-6 --max-usd 1.70 --max-calls 250 --live-paid
+   ```
+8. Afterwards, delete `.private/paid-approval.json`. **Keep `.private/paid-runs.json`**, the record of what was spent.
+
+What protects the money: one paid run at a time; the most a call could cost is set aside, and written down, before it is sent; a dropped connection or a stopped run counts in full; a run stops before a call that could pass a ceiling, and at once if the provider refuses. It never moves to another provider. `npm run keys:check` looks for the keys in everything we publish, build, deploy or report. Conversations are kept in `.private/evals/`, with everything the grader saw. `node tools/regrade.mjs FOLDER` grades a saved run again with every version of the rules, for free.
 
 ## Letting couples pay for guests
 
