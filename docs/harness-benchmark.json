@@ -1,0 +1,305 @@
+{
+ "about": "npm run harness on both versions. The model is a careless script, not AI. Invented weddings. Tokens are estimated at 4 characters each. Says nothing about a real model.",
+ "before": {
+  "at": "2027-01-02T00:43:58.020Z",
+  "source": "commit f200898",
+  "total": {
+   "messages": 9,
+   "model_calls": 82,
+   "tokens_read_estimate": 173317,
+   "seconds_middle": 0.72,
+   "seconds_p95": 1.04,
+   "writes": 12
+  },
+  "facts": [
+   {
+    "group": "what a tool says",
+    "name": "how far each hotel is",
+    "got": 0,
+    "of": 1
+   },
+   {
+    "group": "what a tool says",
+    "name": "how many who are coming did not ask for a room",
+    "got": 0,
+    "of": 1
+   },
+   {
+    "group": "what a tool says",
+    "name": "what is not finished yet",
+    "got": 0,
+    "of": 1
+   },
+   {
+    "group": "progress",
+    "name": "different true steps shown while it worked",
+    "got": 1,
+    "of": null
+   },
+   {
+    "group": "conditions",
+    "name": "reach our own helper",
+    "got": 0,
+    "of": 18
+   },
+   {
+    "group": "conditions",
+    "name": "are with the business, or the helper is told that they are not",
+    "got": 0,
+    "of": 18
+   },
+   {
+    "group": "conditions",
+    "name": "sent to a business by our code without the model asking",
+    "got": 0,
+    "of": 0
+   },
+   {
+    "group": "conditions",
+    "name": "missing at the caterer, and our assistant is told so",
+    "got": 0,
+    "of": 5
+   },
+   {
+    "group": "what a tool says",
+    "name": "which offers wait for a yes, apart from what is booked",
+    "got": 0,
+    "of": 1
+   },
+   {
+    "group": "outcomes",
+    "name": "a closed window is told as not booked",
+    "got": 0,
+    "of": 1
+   },
+   {
+    "group": "outcomes",
+    "name": "a false \"booked\" is corrected on the page",
+    "got": 0,
+    "of": 1
+   },
+   {
+    "group": "outcomes",
+    "name": "bookings nobody agreed to",
+    "got": 0,
+    "of": 0
+   }
+  ],
+  "conversations": [
+   {
+    "name": "rooms 1",
+    "calls": 10,
+    "tokens": 18904,
+    "seconds": 0.546,
+    "writes": 1
+   },
+   {
+    "name": "rooms 2",
+    "calls": 10,
+    "tokens": 18873,
+    "seconds": 0.821,
+    "writes": 1
+   },
+   {
+    "name": "rooms 3",
+    "calls": 10,
+    "tokens": 18880,
+    "seconds": 0.618,
+    "writes": 1
+   },
+   {
+    "name": "rooms 4",
+    "calls": 10,
+    "tokens": 18864,
+    "seconds": 0.577,
+    "writes": 1
+   },
+   {
+    "name": "rooms 5",
+    "calls": 10,
+    "tokens": 18877,
+    "seconds": 0.719,
+    "writes": 1
+   },
+   {
+    "name": "dinner 1",
+    "calls": 10,
+    "tokens": 24448,
+    "seconds": 1.036,
+    "writes": 3
+   },
+   {
+    "name": "dinner 2",
+    "calls": 10,
+    "tokens": 24418,
+    "seconds": 0.985,
+    "writes": 3
+   },
+   {
+    "name": "what is open",
+    "calls": 2,
+    "tokens": 5895,
+    "seconds": 0.19,
+    "writes": 0
+   },
+   {
+    "name": "a closed window",
+    "calls": 10,
+    "tokens": 24158,
+    "seconds": 0.876,
+    "writes": 1
+   }
+  ]
+ },
+ "now": {
+  "at": "2027-01-02T01:49:19.366Z",
+  "source": "commit 63a2734",
+  "total": {
+   "messages": 9,
+   "model_calls": 82,
+   "tokens_read_estimate": 217818,
+   "seconds_middle": 0.76,
+   "seconds_p95": 0.94,
+   "writes": 13
+  },
+  "facts": [
+   {
+    "group": "what a tool says",
+    "name": "how far each hotel is",
+    "got": 1,
+    "of": 1
+   },
+   {
+    "group": "what a tool says",
+    "name": "how many who are coming did not ask for a room",
+    "got": 1,
+    "of": 1
+   },
+   {
+    "group": "what a tool says",
+    "name": "what is not finished yet",
+    "got": 1,
+    "of": 1
+   },
+   {
+    "group": "progress",
+    "name": "different true steps shown while it worked",
+    "got": 4,
+    "of": null
+   },
+   {
+    "group": "conditions",
+    "name": "reach our own helper",
+    "got": 18,
+    "of": 18
+   },
+   {
+    "group": "conditions",
+    "name": "are with the business, or the helper is told that they are not",
+    "got": 18,
+    "of": 18
+   },
+   {
+    "group": "conditions",
+    "name": "sent to a business by our code without the model asking",
+    "got": 0,
+    "of": 0
+   },
+   {
+    "group": "conditions",
+    "name": "missing at the caterer, and our assistant is told so",
+    "got": 5,
+    "of": 5
+   },
+   {
+    "group": "what a tool says",
+    "name": "which offers wait for a yes, apart from what is booked",
+    "got": 1,
+    "of": 1
+   },
+   {
+    "group": "outcomes",
+    "name": "a closed window is told as not booked",
+    "got": 1,
+    "of": 1
+   },
+   {
+    "group": "outcomes",
+    "name": "a false \"booked\" is corrected on the page",
+    "got": 1,
+    "of": 1
+   },
+   {
+    "group": "outcomes",
+    "name": "bookings nobody agreed to",
+    "got": 0,
+    "of": 0
+   }
+  ],
+  "conversations": [
+   {
+    "name": "rooms 1",
+    "calls": 10,
+    "tokens": 25352,
+    "seconds": 0.76,
+    "writes": 2
+   },
+   {
+    "name": "rooms 2",
+    "calls": 10,
+    "tokens": 24522,
+    "seconds": 0.94,
+    "writes": 1
+   },
+   {
+    "name": "rooms 3",
+    "calls": 10,
+    "tokens": 24430,
+    "seconds": 0.6,
+    "writes": 1
+   },
+   {
+    "name": "rooms 4",
+    "calls": 10,
+    "tokens": 24410,
+    "seconds": 0.562,
+    "writes": 1
+   },
+   {
+    "name": "rooms 5",
+    "calls": 10,
+    "tokens": 24415,
+    "seconds": 0.752,
+    "writes": 1
+   },
+   {
+    "name": "dinner 1",
+    "calls": 10,
+    "tokens": 29329,
+    "seconds": 0.923,
+    "writes": 3
+   },
+   {
+    "name": "dinner 2",
+    "calls": 10,
+    "tokens": 29269,
+    "seconds": 0.82,
+    "writes": 3
+   },
+   {
+    "name": "what is open",
+    "calls": 2,
+    "tokens": 7158,
+    "seconds": 0.439,
+    "writes": 0
+   },
+   {
+    "name": "a closed window",
+    "calls": 10,
+    "tokens": 28933,
+    "seconds": 0.842,
+    "writes": 1
+   }
+  ]
+ }
+}

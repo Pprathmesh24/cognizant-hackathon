@@ -92,7 +92,7 @@ So tools are **not filtered**. A hidden tool is a certain failure, and a long li
 
 ## Before and after
 
-`npm run harness` on both versions. The same careless script plays the model: it passes on one short sentence, forgets every condition, and claims success. So a difference comes from our code alone.
+`npm run harness` on both versions. The same careless script plays the model: it passes on one short sentence, forgets every condition, and claims success. So a difference comes from our code alone. [All figures](harness-benchmark.json).
 
 | 9 conversations, 23 conditions | Before (`f200898`) | Now |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ So tools are **not filtered**. A hidden tool is a certain failure, and a long li
 | A closed window told as "not booked" | no | **yes** |
 | A false "I have booked it" corrected on the page | no | **yes** |
 | Bookings nobody agreed to | 0 | 0 |
-| Different true steps shown in one plan | 1 | 6 |
+| Different true steps seen in one plan | 1 | 4 to 6, by when the test looks |
 | Model calls | 82 | 82 |
 | Tokens read, estimated | 173,317 | **217,818, a quarter more** |
 
